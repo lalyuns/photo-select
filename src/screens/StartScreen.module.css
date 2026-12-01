@@ -110,17 +110,62 @@
 }
 .help:hover { color: var(--ink-strong); }
 
-/* 上次整理到一半（企劃 M4） */
-.resume {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 10px 14px;
+/* 整理紀錄（老師回饋 2）：之前整理過的資料夾，可以再開來改 */
+.records {
+  width: min(560px, 100%);
   margin: -16px 0 32px;
-  padding: 10px 12px 10px 18px;
+  padding: 14px 14px 10px 18px;
   border-radius: var(--radius-card);
   text-align: left;
 }
-.resume span { display: grid; font-size: var(--text-sm); color: var(--ink-muted); }
-.resume b { font-size: var(--text-md); color: var(--ink-strong); }
+.records h2 {
+  margin: 0 0 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.records ul { margin: 0; padding: 0; list-style: none; }
+.records li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.records li + li { border-top: 1px solid var(--line); }
+.recordText { flex: 1; min-width: 0; display: grid; font-size: var(--text-sm); color: var(--ink-muted); }
+.recordText b {
+  overflow: hidden;
+  font-size: var(--text-md);
+  color: var(--ink-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recordDelete {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink-subtle);
+  cursor: pointer;
+}
+.recordDelete:hover { background: var(--fill-button); color: var(--ink-strong); }
+
+/* 安裝成 App（老師回饋 1） */
+.install {
+  margin: -28px 0 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.install:hover { color: var(--ink-strong); }
+
+.muted { color: var(--ink-muted); font-size: var(--text-sm); }

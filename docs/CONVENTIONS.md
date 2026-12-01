@@ -13,6 +13,9 @@
 | `src/hooks/` | 共用的 React hook（usePhotoUrl） |
 | `src/screens/` | 各畫面，一個畫面一個檔案 |
 | `src/research/` | 事件紀錄、研究模式面板（使用者測試用） |
+| `src/feedback/` | 分類提示音（Web Audio，不用音檔） |
+| `pwa/` | Service Worker 範本；`npm run build` 時填入檔案清單，輸出 `dist/sw.js` |
+| `public/icons/` | App 圖示（192、512、maskable、apple-touch） |
 | `scripts/` | 開發用的小工具，例如 `npm run test-data` |
 
 ## 畫面分工
@@ -45,6 +48,9 @@
 6. CSS **不要手寫 `-webkit-` 前綴**（例如 `-webkit-backdrop-filter`）。打包工具會自動加，手寫反而會讓 Chrome 的版本被刪掉。
 7. 顏色、圓角、字級一律用 `src/styles/tokens.css` 的變數，不寫死數字。
 8. 新功能如果跟 H1～H7 有關，記得用 `logEvent()` 記下來（見 `src/research/eventLog.ts`）。**不要記檔名或資料夾名稱**。
+9. **只刪我們自己放的複本**：再次歸檔搬移時，`removeCopy()` 先確認檔案大小跟原檔一樣才刪；永遠不碰原始照片資料夾。
+10. 整理紀錄（`src/sources/records.ts`）用「檔名＋大小＋修改時間」認照片；資料夾 handle 只在安裝成 App 時才存（一般分頁存 handle 在無痕視窗可能當掉）。
+11. Service Worker 只在 `npm run build` 的版本註冊，開發時不會有快取問題。`public/` 新增的檔案會自動加進離線清單（`_` 開頭的不會）。
 
 ## 分支與上傳
 

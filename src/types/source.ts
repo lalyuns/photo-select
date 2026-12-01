@@ -39,4 +39,10 @@ export interface ArchiveTarget {
    * 回傳實際存下的檔名；失敗時丟出錯誤。
    */
   copy(file: File, folderName: string): Promise<string>
+  /**
+   * 刪掉「之前歸檔時放的複本」（照片改了分類，要從舊資料夾搬走）。
+   * 只有檔案還在、而且大小跟原檔一樣時才刪（確定是我們放的那份）；回傳有沒有刪。
+   * 從不碰原始照片資料夾。
+   */
+  removeCopy?(folderName: string, name: string, size: number): Promise<boolean>
 }

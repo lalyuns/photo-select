@@ -74,6 +74,17 @@
 | H6 只支援 JPEG／PNG 夠用 | `unsupported`（受測者自己的資料夾那一輪） | HEIC 或 RAW 占多數 → 提前支援 |
 | H7 有自訂分類後「保留」可以移除 | `customCategoryCount` > 0 時的 `keepUsesWithCustom` | 很少使用 → 預設隱藏 |
 
+### 第二輪（12 月更新後）要多觀察的
+
+| 功能 | 看什麼 | 事件紀錄 |
+|---|---|---|
+| 分類提示（邊框、聲音） | 會不會再說「不知道有沒有按到」；有沒有人關掉聲音 | `assign` |
+| 分批 | 用了幾張一批；小結時有沒有休息或直接按 Enter | `batch` |
+| 連拍 | 有沒有用 Shift 整組分；整組分完又撤回的次數 | `assign_group`、`undo`、`burst` |
+| 未分類 | 檢查時有沒有按「逐張處理」或「歸入待考慮」 | `assign_unsorted`、`screen` |
+| 再次編輯 | 從「整理紀錄」重開、改分類、同步歸檔 | `record`、`reassign`、`archive`（`moved`） |
+| 安裝成 App | 願不願意安裝；裝了之後從哪裡打開 | `note`（install） |
+
 ### 欄位說明
 
 - `sortSeconds`：實際在分類的時間。兩次分類之間隔超過 60 秒（休息、離開）只算 60 秒

@@ -1,6 +1,7 @@
-// 整理和檢查時，分類一有變動就（稍微延遲後）把進度存進 IndexedDB；歸檔完成就清掉。
+// 分類或歸檔一有變動，就（稍微延遲後）把整理紀錄存進 IndexedDB。
+// 歸檔完也不清掉：下次打開同一個資料夾，可以看到哪些已歸檔、再改分類。
 import { useEffect } from 'react'
-import { clearProgress, saveProgress } from '../sources/progress'
+import { buildRecord, saveRecord } from '../sources/records'
 import { useAppStore } from '../store/useAppStore'
 
 const DELAY = 800
@@ -9,38 +10,31 @@ export function useAutoSave() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
 
-    const unsubscribe = useAppStore.subscribe((state, prev) => {
-      // 歸檔完成（不是中途停止）→ 這一批結束了，不需要接續
-      if (state.lastArchive && state.lastArchive !== prev.lastArchive && !state.lastArchive.stopped) {
-        clearTimeout(timer)
-        void clearProgress()
-        return
-      }
-      if (state.assignments === prev.assignments && state.cursor === prev.cursor) return
-      if (state.screen !== 'sort' && state.screen !== 'review') return
-      const { source, photos, assignments, cursor, sourceLabel } = state
-      if (!source || Object.keys(assignments).length === 0) return
+    function save() {
+      const { source, photos, assignments, archived, cursor, recordId } = useAppStore.getState()
+      if (!source || !recordId) return
+      if (Object.keys(assignments).length === 0 && Object.keys(archived).length === 0) return
+      void saveRecord(buildRecord({ id: recordId, source, photos, assignments, archived, cursor }))
+    }
 
+    const unsubscribe = useAppStore.subscribe((state, prev) => {
+      if (state.assignments === prev.assignments && state.cursor === prev.cursor && state.archived === prev.archived) return
+      if (state.source !== prev.source) return // 剛載入新資料夾，不用存
       clearTimeout(timer)
-      timer = setTimeout(() => {
-        const fingerprints: Record<string, string> = {}
-        for (const p of photos) if (assignments[p.id]) fingerprints[p.id] = `${p.size}:${p.lastModified}`
-        void saveProgress({
-          savedAt: Date.now(),
-          kind: 'albumId' in source ? 'demo' : 'folder',
-          albumId: 'albumId' in source ? String(source.albumId) : undefined,
-          label: sourceLabel,
-          photoCount: photos.length,
-          assigned: Object.keys(assignments).length,
-          cursor,
-          assignments,
-          fingerprints,
-        })
-      }, DELAY)
+      timer = setTimeout(save, DELAY)
     })
+    // 關掉分頁前把還沒存的存起來
+    const flush = () => {
+      if (timer) {
+        clearTimeout(timer)
+        save()
+      }
+    }
+    window.addEventListener('pagehide', flush)
 
     return () => {
       clearTimeout(timer)
+      window.removeEventListener('pagehide', flush)
       unsubscribe()
     }
   }, [])

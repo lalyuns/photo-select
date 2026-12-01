@@ -1,4 +1,5 @@
 // 歸檔流程（Figma「確認｜歸檔方式」之後）：選儲存位置 → 檢查位置 → 複製 → 結果。
+// 再次歸檔是「同步」：放對位置的跳過，改了分類的從舊資料夾搬到新資料夾。
 // 瀏覽器不支援寫檔時，改用示範模式（MockArchiveTarget），流程一樣但不寫檔。
 import { useRef, useState } from 'react'
 import { planArchive, runArchive, type ArchiveJob, type ArchiveProgress, type ArchiveResult } from '../sources/archive'
@@ -7,7 +8,7 @@ import { isSameOrInside, pickDirectory, supportsFolderAccess } from '../sources/
 import { createMockArchiveTarget } from '../sources/MockArchiveTarget'
 import { logEvent } from '../research/eventLog'
 import { useAppStore } from '../store/useAppStore'
-import type { ArchiveSummary } from '../types/model'
+import type { ArchivedInfo, ArchiveSummary } from '../types/model'
 import type { ArchiveTarget } from '../types/source'
 
 export type ArchivePhase = 'idle' | 'confirm' | 'inside' | 'running' | 'failed' | 'error'
@@ -17,6 +18,9 @@ interface Pending {
   targetName: string
   simulated: boolean
 }
+
+/** 示範模式整個分頁共用一個假的儲存位置，再次歸檔時才能「搬移」 */
+let demoTarget: ArchiveTarget | null = null
 
 export function useArchiveFlow() {
   const [phase, setPhase] = useState<ArchivePhase>('idle')
@@ -32,7 +36,8 @@ export function useArchiveFlow() {
     const { source } = useAppStore.getState()
     if (!source) return
     if (!supportsFolderAccess()) {
-      pending.current = { target: createMockArchiveTarget().target, targetName: '示範（不寫檔）', simulated: true }
+      demoTarget ??= createMockArchiveTarget().target
+      pending.current = { target: demoTarget, targetName: '示範（不寫檔）', simulated: true }
       return run()
     }
     try {
@@ -59,11 +64,11 @@ export function useArchiveFlow() {
   /** 開始複製；retry = 只重做上一次失敗的那幾張 */
   async function run(retry = false) {
     const target = pending.current
-    const { source, photos, assignments, categories, setArchiveResult, goTo } = useAppStore.getState()
+    const { source, photos, assignments, categories, archived, setArchiveResult, markArchived, goTo } = useAppStore.getState()
     if (!target || !source) return
 
-    const planned = planArchive(photos, assignments, categories)
-    const jobs = retry ? failedJobs.current : planned.jobs
+    const plan = planArchive(photos, assignments, categories, archived, target.targetName)
+    const jobs = retry ? failedJobs.current : plan.jobs
     abort.current = new AbortController()
     setPhase('running')
     setProgress({ done: 0, total: jobs.length })
@@ -76,16 +81,25 @@ export function useArchiveFlow() {
       onProgress: setProgress,
     })
 
-    failedJobs.current = result.failed.map(({ photo, folderName }) => ({ photo, folderName }))
+    // 記下每張複本放在哪裡：之後改分類時才知道要從哪裡搬
+    const at = Date.now()
+    const entries: Record<string, ArchivedInfo> = {}
+    for (const { job, savedAs } of result.copied) {
+      entries[job.photo.id] = { categoryId: job.categoryId, folderName: job.folderName, savedAs, targetName: target.targetName, at }
+    }
+    markArchived(entries)
+
+    failedJobs.current = result.failed.map((f) => f.job)
     const next = merge(retry ? summary : null, result, {
       targetName: target.targetName,
-      skipped: planned.skipped.length,
+      skipped: plan.skipped.length,
+      unchanged: plan.unchanged.length,
       simulated: target.simulated,
       stopped: abort.current.signal.aborted,
     })
     setSummary(next)
     setArchiveResult(next)
-    logEvent('archive', { copied: next.copied, failed: next.failed.length, simulated: next.simulated, stopped: next.stopped })
+    logEvent('archive', { copied: next.copied, moved: next.moved, unchanged: next.unchanged, failed: next.failed.length, simulated: next.simulated, stopped: next.stopped })
     if (result.failed.length > 0) setPhase('failed')
     else {
       setPhase('idle')
@@ -111,14 +125,22 @@ export function useArchiveFlow() {
 function merge(
   previous: ArchiveSummary | null,
   result: ArchiveResult,
-  meta: { targetName: string; skipped: number; simulated: boolean; stopped: boolean },
+  meta: { targetName: string; skipped: number; unchanged: number; simulated: boolean; stopped: boolean },
 ): ArchiveSummary {
   const byFolder = { ...(previous?.byFolder ?? {}) }
-  for (const c of result.copied) byFolder[c.folderName] = (byFolder[c.folderName] ?? 0) + 1
+  let copied = previous?.copied ?? 0
+  let moved = previous?.moved ?? 0
+  for (const c of result.copied) {
+    byFolder[c.job.folderName] = (byFolder[c.job.folderName] ?? 0) + 1
+    if (c.job.from) moved++
+    else copied++
+  }
   return {
     ...meta,
+    unchanged: previous ? previous.unchanged : meta.unchanged,
     byFolder,
-    copied: (previous?.copied ?? 0) + result.copied.length,
-    failed: result.failed.map((f) => ({ name: f.photo.name, reason: f.reason })),
+    copied,
+    moved,
+    failed: result.failed.map((f) => ({ name: f.job.photo.name, reason: f.reason })),
   }
 }

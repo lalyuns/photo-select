@@ -133,6 +133,47 @@
   color: #c4291f;
 }
 
+/* 整理方式（計畫一、二、五） */
+.options {
+  display: grid;
+  gap: 10px;
+  margin: 8px 28px 10px;
+  padding: 0;
+  border: 0;
+}
+.options legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--text-md);
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+.options input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--ink);
+}
+.options span { display: block; }
+.options small { display: block; margin-top: 2px; font-size: var(--text-sm); color: var(--ink-muted); }
+.options select {
+  margin: 0 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--fill-button);
+  font: inherit;
+  color: var(--ink-strong);
+}
+
 .rules {
   margin: 4px 28px 16px;
   padding: 10px 14px;

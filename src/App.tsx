@@ -2,6 +2,7 @@
 // 各軌道只改自己的 src/screens/XxxScreen.tsx，不需要動這個檔案。
 import type { ComponentType } from 'react'
 import { useAutoSave } from './hooks/useAutoSave'
+import { useBurstGroups } from './hooks/useBurstGroups'
 import { ResearchPanel } from './research/ResearchPanel'
 import { useAppStore } from './store/useAppStore'
 import type { Screen } from './types/model'
@@ -22,6 +23,7 @@ const SCREENS: Record<Screen, ComponentType> = {
 export default function App() {
   const screen = useAppStore((s) => s.screen)
   useAutoSave()
+  useBurstGroups()
   const Current = SCREENS[screen]
   return (
     <>

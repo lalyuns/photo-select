@@ -6,14 +6,19 @@ import { HelpDialog } from '../components/HelpDialog'
 import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
 import { Icon } from '../components/ui/Icon'
+import { useInstallPrompt } from '../hooks/useInstallPrompt'
 import { DEMO_ALBUMS, demoUrl, type DemoAlbum } from '../sources/demoAlbums'
 import { createDirectoryPhotoSource } from '../sources/DirectoryPhotoSource'
 import { formatUnsupported } from '../sources/fileNames'
-import { pickDirectory, supportsFolderAccess } from '../sources/fsAccess'
-import { clearProgress, loadProgress, type SavedProgress } from '../sources/progress'
+import { ensurePermission, pickDirectory, supportsFolderAccess } from '../sources/fsAccess'
 import { createMockPhotoSource } from '../sources/MockPhotoSource'
+import {
+  applyRecord, deleteRecord, findRecord, getRecord, listRecords, newRecordId,
+  type FolderRecord, type RecordSummary,
+} from '../sources/records'
 import { logEvent } from '../research/eventLog'
 import { useAppStore } from '../store/useAppStore'
+import type { PhotoEntry, PhotoSource } from '../types/source'
 import styles from './StartScreen.module.css'
 
 interface AlbumCard {
@@ -22,7 +27,23 @@ interface AlbumCard {
   skippedCount: number
 }
 
-type OpenDialog = 'local' | 'unsupported' | 'error' | 'help' | null
+type OpenDialog = 'local' | 'unsupported' | 'error' | 'help' | 'record' | null
+
+/** 掃描完、發現這個資料夾有整理紀錄，等使用者選要怎麼開 */
+interface Found {
+  source: PhotoSource
+  photos: PhotoEntry[]
+  unsupported: Record<string, number>
+  record: FolderRecord
+  assignments: Record<string, string>
+  archived: Record<string, import('../types/model').ArchivedInfo>
+}
+
+/** 紀錄清單最多顯示幾筆 */
+const SHOW_RECORDS = 4
+
+const shortDate = (t: number) =>
+  new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export function StartScreen() {
   const [cards, setCards] = useState<AlbumCard[]>([])
@@ -30,11 +51,13 @@ export function StartScreen() {
   /** 對話框裡的補充說明，例如「HEIC 3 個、RAW 4 個」或錯誤訊息 */
   const [detail, setDetail] = useState('')
   const [scanning, setScanning] = useState(false)
-  /** 上次整理到一半的進度（企劃 M4） */
-  const [saved, setSaved] = useState<SavedProgress | null>(null)
+  /** 整理紀錄（老師回饋 2） */
+  const [records, setRecords] = useState<RecordSummary[]>([])
+  const [found, setFound] = useState<Found | null>(null)
+  const installer = useInstallPrompt()
 
   useEffect(() => {
-    loadProgress().then((p) => p && setSaved(p))
+    listRecords().then(setRecords)
   }, [])
 
   // 掃描每個示範相冊，算出張數
@@ -48,40 +71,32 @@ export function StartScreen() {
     ).then(setCards)
   }, [])
 
-  // 接續上次：重新選同一個資料夾 → 掃描 → 只還原「同一張照片」的分類
-  async function resume(progress: SavedProgress) {
+  /** 掃描來源 → 有紀錄就問要怎麼開，沒有就進分類設定 */
+  async function load(source: PhotoSource, fromRecord?: RecordSummary) {
+    setScanning(true)
     try {
-      let source
-      if (progress.kind === 'folder') {
-        if (!supportsFolderAccess()) {
-          setDialog('local')
+      const { photos, unsupported } = await source.scan()
+      if (photos.length === 0) {
+        setDetail(formatUnsupported(unsupported))
+        setDialog('unsupported')
+        return
+      }
+      const match = await findRecord(source, photos)
+      if (match) {
+        const { assignments, archived } = applyRecord(match.record, photos)
+        if (Object.keys(assignments).length + Object.keys(archived).length > 0) {
+          setFound({ source, photos, unsupported, record: match.record, assignments, archived })
+          setDialog('record')
           return
         }
-        const dir = await pickDirectory('source')
-        logEvent('picker', { purpose: 'source', result: dir ? 'granted' : 'cancelled', resume: true })
-        if (!dir) return
-        source = createDirectoryPhotoSource(dir)
-      } else {
-        const album = DEMO_ALBUMS.find((a) => a.id === progress.albumId)
-        if (!album) throw new Error('找不到上次的示範相冊')
-        source = createMockPhotoSource(album)
       }
-      setScanning(true)
-      const { photos, unsupported } = await source.scan()
-      const same = new Map(photos.map((p) => [p.id, `${p.size}:${p.lastModified}`]))
-      // 檔名一樣但大小或修改時間不同，代表已經換成別的照片，不還原
-      const kept = Object.fromEntries(
-        Object.entries(progress.assignments).filter(([id]) => same.get(id) === progress.fingerprints[id]),
-      )
-      if (Object.keys(kept).length === 0) {
-        setDetail(`「${source.label}」裡找不到上次分過的照片，可能選錯資料夾了（上次是「${progress.label}」）。`)
+      if (fromRecord) {
+        // 從紀錄開啟卻對不上：多半是選錯資料夾
+        setDetail(`「${source.label}」裡找不到紀錄中的照片，可能選錯資料夾了（紀錄是「${fromRecord.label}」）。`)
         setDialog('error')
         return
       }
-      const { loadPhotos, restoreProgress, goTo } = useAppStore.getState()
-      loadPhotos(source, photos, unsupported)
-      restoreProgress(kept, progress.cursor)
-      goTo('sort')
+      startFresh(source, photos, unsupported)
     } catch (e) {
       setDetail(e instanceof Error ? e.message : String(e))
       setDialog('error')
@@ -90,20 +105,75 @@ export function StartScreen() {
     }
   }
 
-  async function openAlbum(album: DemoAlbum) {
-    const source = createMockPhotoSource(album)
-    const { photos, unsupported } = await source.scan()
-    if (photos.length === 0) {
-      setDetail(formatUnsupported(unsupported))
-      setDialog('unsupported')
-      return
-    }
+  function startFresh(source: PhotoSource, photos: PhotoEntry[], unsupported: Record<string, number>) {
     const { loadPhotos, goTo } = useAppStore.getState()
-    loadPhotos(source, photos, unsupported)
+    loadPhotos(source, photos, unsupported, { recordId: newRecordId(), assignments: {}, archived: {}, cursor: 0 })
     goTo('setup')
   }
 
-  // 選本機資料夾 → 掃描 → 進入分類設定
+  /** 照紀錄開啟：sort = 接著整理還沒分類的；review = 檢查、修改分類 */
+  function openWithRecord(mode: 'sort' | 'review') {
+    if (!found) return
+    const { source, photos, unsupported, record, assignments, archived } = found
+    const { loadPhotos, setSortMode, goTo } = useAppStore.getState()
+    loadPhotos(source, photos, unsupported, { recordId: record.id, assignments, archived, cursor: record.cursor })
+    logEvent('record', { action: 'open', mode, sorted: Object.keys(assignments).length, archived: Object.keys(archived).length })
+    setDialog(null)
+    const unsorted = photos.length - Object.keys(assignments).length
+    if (mode === 'sort' && unsorted > 0) {
+      setSortMode('unsorted')
+      goTo('sort')
+    } else goTo('review')
+  }
+
+  /** 不用舊紀錄，整組重新分類（已經歸檔的複本不受影響） */
+  async function restart() {
+    if (!found) return
+    await deleteRecord(found.record.id)
+    logEvent('record', { action: 'restart' })
+    setRecords((list) => list.filter((r) => r.id !== found.record.id))
+    setDialog(null)
+    startFresh(found.source, found.photos, found.unsupported)
+  }
+
+  async function removeRecord(id: string) {
+    await deleteRecord(id)
+    logEvent('record', { action: 'delete' })
+    setRecords((list) => list.filter((r) => r.id !== id))
+  }
+
+  /** 從整理紀錄開啟：示範相冊直接開；資料夾在 App 模式下直接用存著的 handle，否則請使用者再選一次 */
+  async function openRecord(summary: RecordSummary) {
+    if (summary.kind === 'demo') {
+      const album = DEMO_ALBUMS.find((a) => a.id === summary.albumId)
+      if (album) return load(createMockPhotoSource(album), summary)
+      setDetail('找不到這個示範相冊。')
+      setDialog('error')
+      return
+    }
+    if (!supportsFolderAccess()) {
+      setDialog('local')
+      return
+    }
+    try {
+      const record = await getRecord(summary.id)
+      if (record?.handle && (await ensurePermission(record.handle, 'read'))) {
+        return load(createDirectoryPhotoSource(record.handle), summary)
+      }
+      const dir = await pickDirectory('source')
+      logEvent('picker', { purpose: 'source', result: dir ? 'granted' : 'cancelled', record: true })
+      if (dir) await load(createDirectoryPhotoSource(dir), summary)
+    } catch (e) {
+      setDetail(e instanceof Error ? e.message : String(e))
+      setDialog('error')
+    }
+  }
+
+  async function openAlbum(album: DemoAlbum) {
+    await load(createMockPhotoSource(album))
+  }
+
+  // 選本機資料夾 → 掃描 → 進入分類設定（或照紀錄開啟）
   async function openFolder() {
     if (!supportsFolderAccess()) {
       logEvent('picker', { purpose: 'source', result: 'unsupported' })
@@ -115,25 +185,18 @@ export function StartScreen() {
       // H5：使用者願不願意授權
       logEvent('picker', { purpose: 'source', result: dir ? 'granted' : 'cancelled' })
       if (!dir) return // 使用者按了取消
-      setScanning(true)
-      const source = createDirectoryPhotoSource(dir)
-      const { photos, unsupported } = await source.scan()
-      if (photos.length === 0) {
-        setDetail(formatUnsupported(unsupported))
-        setDialog('unsupported')
-        return
-      }
-      const { loadPhotos, goTo } = useAppStore.getState()
-      loadPhotos(source, photos, unsupported)
-      goTo('setup')
+      await load(createDirectoryPhotoSource(dir))
     } catch (e) {
       logEvent('picker', { purpose: 'source', result: 'error' })
       setDetail(e instanceof Error ? e.message : String(e))
       setDialog('error')
-    } finally {
-      setScanning(false)
     }
   }
+
+  // 紀錄對話框要顯示的數字
+  const foundSorted = found ? Object.keys(found.assignments).length : 0
+  const foundArchived = found ? Object.keys(found.archived).length : 0
+  const foundUnsorted = found ? found.photos.length - foundSorted : 0
 
   return (
     <Ambient photo={demoUrl('IMG_2381.jpg')}>
@@ -156,15 +219,31 @@ export function StartScreen() {
           <span>只讀取你選的資料夾；歸檔時另存複本，原檔不動。</span>
         </p>
 
-        {saved && (
-          <div className={`glass ${styles.resume}`} role="region" aria-label="上次的進度">
-            <span>
-              <b>上次整理到一半：「{saved.label}」</b>
-              已分 {saved.assigned} / {saved.photoCount} 張{saved.kind === 'folder' ? '（會請你再選一次這個資料夾）' : ''}・{new Date(saved.savedAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </span>
-            <Button variant="primary" size="md" onClick={() => resume(saved)} disabled={scanning}>繼續整理</Button>
-            <Button variant="ghost" size="md" onClick={() => { void clearProgress(); setSaved(null) }}>不用了</Button>
-          </div>
+        {installer.available && (
+          <button type="button" className={styles.install} onClick={installer.install}>
+            安裝成 App：從 Dock 打開，不用開瀏覽器
+          </button>
+        )}
+
+        {records.length > 0 && (
+          <section className={`glass ${styles.records}`} aria-labelledby="records-title">
+            <h2 id="records-title">整理紀錄</h2>
+            <ul>
+              {records.slice(0, SHOW_RECORDS).map((r) => (
+                <li key={r.id}>
+                  <span className={styles.recordText}>
+                    <b>{r.label}</b>
+                    <span>
+                      已分 {r.sortedCount} / {r.photoCount} 張
+                      {r.archivedCount > 0 && `・已歸檔 ${r.archivedCount} 張`}・{shortDate(r.updatedAt)}
+                    </span>
+                  </span>
+                  <Button variant="primary" size="md" onClick={() => openRecord(r)} disabled={scanning}>開啟</Button>
+                  <button type="button" className={styles.recordDelete} onClick={() => removeRecord(r.id)} aria-label={`刪除「${r.label}」的紀錄`} title="刪除紀錄（照片和複本不受影響）">×</button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         <p className={styles.or}>或選擇示範相冊</p>
@@ -230,6 +309,28 @@ export function StartScreen() {
         actions={<Button variant="primary" onClick={() => setDialog(null)}>重新選擇</Button>}
       >
         <p>{detail}</p>
+      </Dialog>
+
+      {/* 老師回饋 2：這個資料夾整理過，可以接著做或修改分類 */}
+      <Dialog
+        open={dialog === 'record'}
+        title="這個資料夾整理過"
+        onClose={() => setDialog(null)}
+        actions={
+          <>
+            {foundUnsorted > 0 && (
+              <Button variant="primary" onClick={() => openWithRecord('sort')}>接著整理未分類的 {foundUnsorted} 張</Button>
+            )}
+            <Button variant={foundUnsorted > 0 ? 'secondary' : 'primary'} onClick={() => openWithRecord('review')}>檢查、修改分類</Button>
+            <Button variant="ghost" onClick={restart}>重新開始</Button>
+          </>
+        }
+      >
+        <p>
+          「{found?.source.label}」{found?.photos.length} 張：已分類 {foundSorted} 張
+          {foundArchived > 0 && `，其中 ${foundArchived} 張已歸檔${found?.record.targetName ? `到「${found.record.targetName}」` : ''}`}。
+        </p>
+        <p className={styles.muted}>上次整理：{found && shortDate(found.record.updatedAt)}。改了已歸檔照片的分類，再次歸檔時會把複本搬到新的分類資料夾。</p>
       </Dialog>
 
       <HelpDialog open={dialog === 'help'} onClose={() => setDialog(null)} />

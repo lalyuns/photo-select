@@ -1,5 +1,5 @@
 // 小圖示：用 currentColor，跟著文字顏色變。
-type IconName = 'folder' | 'lock' | 'back' | 'undo' | 'sliders'
+type IconName = 'folder' | 'lock' | 'back' | 'undo' | 'sliders' | 'sound' | 'mute' | 'stack'
 
 interface Props {
   name: IconName
@@ -12,6 +12,9 @@ const PATHS: Record<IconName, string> = {
   back: 'M14.5 6l-6 6 6 6',
   undo: 'M9 7L5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2',
   sliders: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
+  sound: 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
+  mute: 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5',
+  stack: 'M7 4.5h12a1 1 0 0 1 1 1v10M4.5 8.5h11a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z',
 }
 
 export function Icon({ name, size = 17 }: Props) {

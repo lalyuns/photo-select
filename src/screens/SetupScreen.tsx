@@ -14,7 +14,7 @@ import { useKeyCapture } from '../hooks/useKeyCapture'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
 import { logEvent } from '../research/eventLog'
 import { folderNameError, formatUnsupported } from '../sources/fileNames'
-import { DEFAULT_CATEGORIES, useAppStore } from '../store/useAppStore'
+import { BATCH_SIZES, BATCH_THRESHOLD, DEFAULT_CATEGORIES, computeBatches, useAppStore } from '../store/useAppStore'
 import type { Category } from '../types/model'
 
 const MAX_CATEGORIES = 10
@@ -41,7 +41,10 @@ export function SetupScreen() {
   const unsupported = useAppStore((s) => s.unsupported)
   const assignments = useAppStore((s) => s.assignments)
   const prevScreen = useAppStore((s) => s.prevScreen)
-  const { goTo, setCategories } = useAppStore.getState()
+  const settings = useAppStore((s) => s.settings)
+  const groupOf = useAppStore((s) => s.groupOf)
+  const { goTo, setCategories, updateSettings } = useAppStore.getState()
+  const batchCount = computeBatches(photos.length, settings.batchSize, groupOf).length
 
   // 從整理畫面進來 = Figma「設定｜整理中修改」：按鈕變成「取消／儲存並繼續」
   const midSort = prevScreen === 'sort'
@@ -214,6 +217,43 @@ export function SetupScreen() {
               {problems.map((p) => <li key={p}>{p}</li>)}
             </ul>
           )}
+
+          {/* 整理方式（計畫一、二、五）：改了立刻生效，下次沿用 */}
+          <fieldset className={styles.options}>
+            <legend>整理方式</legend>
+            {photos.length > BATCH_THRESHOLD && (
+              <label>
+                <input type="checkbox" checked={settings.batchOn} onChange={(e) => updateSettings({ batchOn: e.target.checked })} />
+                <span>
+                  分批整理，每批
+                  <select
+                    value={settings.batchSize}
+                    disabled={!settings.batchOn}
+                    onChange={(e) => updateSettings({ batchSize: Number(e.target.value) })}
+                    aria-label="每批張數"
+                  >
+                    {BATCH_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  張
+                  <small>{photos.length} 張分成 {batchCount} 批，每批做完有小結，可以休息。</small>
+                </span>
+              </label>
+            )}
+            <label>
+              <input type="checkbox" checked={settings.burstGrouping} onChange={(e) => updateSettings({ burstGrouping: e.target.checked })} />
+              <span>
+                自動找出連拍
+                <small>拍攝時間相近、畫面相似的照片算一組；按住 Shift 再按分類鍵，整組一起分。</small>
+              </span>
+            </label>
+            <label>
+              <input type="checkbox" checked={settings.soundOn} onChange={(e) => updateSettings({ soundOn: e.target.checked })} />
+              <span>
+                分類時播放提示音
+                <small>每個分類一個音高；畫面邊框也會閃一下分類的顏色。</small>
+              </span>
+            </label>
+          </fieldset>
 
           <div className={styles.rules}>
             <p>← → 切換 · Z／⌘Z 撤回 · 空白鍵放大</p>

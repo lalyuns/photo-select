@@ -50,5 +50,18 @@ export function createDirectoryArchiveTarget(root: FileSystemDirectoryHandle): D
         throw e
       }
     },
+
+    async removeCopy(folderName: string, name: string, size: number): Promise<boolean> {
+      try {
+        const dir = await root.getDirectoryHandle(folderName) // 不存在就丟錯，不會建立
+        const file = await (await dir.getFileHandle(name)).getFile()
+        if (file.size !== size) return false // 大小不同：可能是使用者自己放的檔案，不刪
+        await dir.removeEntry(name)
+        ;(await folders.get(folderName))?.taken.delete(name.toLowerCase())
+        return true
+      } catch {
+        return false // 舊複本已經不在了（使用者自己搬走或刪了）
+      }
+    },
   }
 }

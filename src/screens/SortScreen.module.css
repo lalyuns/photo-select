@@ -133,3 +133,75 @@
 @media (max-height: 640px) {
   .stage { top: 72px; bottom: 120px; }
 }
+
+/* 連拍提示（計畫五）：上方正中間 */
+.burst {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.burst span { color: var(--ink-muted); }
+.burstQuiet { color: var(--ink-subtle); }
+@media (max-width: 1180px) {
+  .burst span { display: none; }
+}
+
+/* 計畫一：分類回饋。邊框閃一下分類色 + 照片中間出現「→ 分類」 */
+.edge {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 6px var(--fb), inset 0 0 60px color-mix(in srgb, var(--fb) 45%, transparent);
+  animation: edge 0.6s ease-out forwards;
+}
+@keyframes edge {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  padding: 10px 22px;
+  border-radius: var(--radius-pill);
+  background: var(--fb);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: toast 0.65s ease-out forwards;
+}
+@keyframes toast {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+}
+/* 不喜歡動畫的使用者：只淡入淡出，不縮放、不位移 */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes toast {
+    0%, 100% { opacity: 0; transform: translate(-50%, -50%); }
+    15%, 70% { opacity: 1; transform: translate(-50%, -50%); }
+  }
+}
+
+/* 一批完成的小結（計畫二） */
+.batchCounts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+.batchCounts li { display: flex; align-items: center; gap: 6px; font-size: var(--text-md); color: var(--ink-muted); }
+.batchCounts i { width: 10px; height: 10px; border-radius: 50%; }
+.batchCounts b { color: var(--ink-strong); }
+.batchMore { margin: 12px 0 0; font-size: var(--text-sm); color: var(--ink-muted); }

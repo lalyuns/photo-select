@@ -33,7 +33,14 @@ export interface SessionSummary {
   keepUsesWithCustom: number
   /** H5：選資料夾的結果 */
   pickers: { purpose: string; result: string }[]
-  archive: { copied: number; failed: number; simulated: boolean; stopped: boolean } | null
+  archive: { copied: number; moved: number; failed: number; simulated: boolean; stopped: boolean } | null
+  /** 計畫五：整組連拍一起分了幾次、共幾張 */
+  groupAssigns: number
+  groupPhotos: number
+  /** 計畫二：完成幾批 */
+  batchesDone: number
+  /** 計畫三：歸檔前把未分類一次歸入某類的張數 */
+  bulkUnsorted: number
   /** 觀察者手動記錄：H3 想搬移、H4 想放兩類、H5 猶豫授權 */
   notes: Record<string, number>
 }
@@ -74,6 +81,10 @@ function emptySession(index: number, e: LogEvent): SessionSummary {
     pickers: [],
     archive: null,
     notes: {},
+    groupAssigns: 0,
+    groupPhotos: 0,
+    batchesDone: 0,
+    bulkUnsorted: 0,
   }
 }
 
@@ -144,12 +155,24 @@ export function summarize(events: readonly LogEvent[]): SessionSummary[] {
         if (e.category === 'keep' && e.custom) s.keepUsesWithCustom++
         break
       }
+      case 'assign_group': {
+        const size = Number(e.size)
+        s.groupAssigns++
+        s.groupPhotos += size
+        s.assigned += size
+        current.assignTimes.push(e.t)
+        const name = String(e.name)
+        s.categoryUses[name] = (s.categoryUses[name] ?? 0) + size
+        break
+      }
+      case 'batch': s.batchesDone++; break
+      case 'assign_unsorted': s.bulkUnsorted += Number(e.count); break
       case 'undo': s.undo++; break
       case 'reassign': s.reassign++; break
       case 'zoom': s.zoom++; break
       case 'help': s.helpOpens++; current.helpTimes.push(e.t); break
       case 'archive':
-        s.archive = { copied: Number(e.copied), failed: Number(e.failed), simulated: Boolean(e.simulated), stopped: Boolean(e.stopped) }
+        s.archive = { copied: Number(e.copied), moved: Number(e.moved ?? 0), failed: Number(e.failed), simulated: Boolean(e.simulated), stopped: Boolean(e.stopped) }
         break
       case 'note': {
         const tag = String(e.tag)

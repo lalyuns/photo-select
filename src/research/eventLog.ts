@@ -7,6 +7,11 @@ export type EventType =
   | 'resume'       // 接續上次的進度（併回上一輪）
   | 'screen'       // 換畫面
   | 'assign'       // 分類一張
+  | 'assign_group' // 整組連拍一起分類（計畫五）
+  | 'assign_unsorted' // 歸檔前把沒分類的全部歸入某類（計畫三）
+  | 'batch'        // 完成一批（計畫二）
+  | 'record'       // 開啟或刪除整理紀錄
+  | 'burst'        // 連拍分析完成（計畫五）
   | 'undo'         // 撤回
   | 'reassign'     // 在檢查畫面改分類
   | 'help'         // 打開快捷鍵說明（H2：查看對照的次數）

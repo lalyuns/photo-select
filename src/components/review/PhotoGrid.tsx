@@ -2,7 +2,7 @@
 // 只畫「看得到的那幾列」，往下捲才畫下一批，3000 張也不會卡。
 import { useEffect, useRef, useState } from 'react'
 import type { ThumbnailCache } from '../../sources/thumbnails'
-import type { Category } from '../../types/model'
+import type { Category, PhotoStatus } from '../../types/model'
 import type { PhotoEntry } from '../../types/source'
 import styles from './Review.module.css'
 
@@ -19,10 +19,14 @@ interface Props {
   assignments: Record<string, string>
   categories: Category[]
   thumbs: ThumbnailCache | null
+  /** 照片狀態：已歸檔、改了分類待同步… */
+  statusOf(id: string): PhotoStatus
   onOpen(photo: PhotoEntry): void
 }
 
-export function PhotoGrid({ photos, assignments, categories, thumbs, onOpen }: Props) {
+const BADGE: Partial<Record<PhotoStatus, string>> = { archived: '已歸檔', changed: '改了分類・待同步' }
+
+export function PhotoGrid({ photos, assignments, categories, thumbs, statusOf, onOpen }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [scrollTop, setScrollTop] = useState(0)
@@ -51,6 +55,7 @@ export function PhotoGrid({ photos, assignments, categories, thumbs, onOpen }: P
         {size.width > 0 &&
           visible.map(({ photo, index }) => {
             const category = byId.get(assignments[photo.id])
+            const status = statusOf(photo.id)
             return (
               <button
                 key={photo.id}
@@ -63,9 +68,10 @@ export function PhotoGrid({ photos, assignments, categories, thumbs, onOpen }: P
                   height: CARD_H,
                 }}
                 onClick={() => onOpen(photo)}
-                aria-label={`${photo.name}：${category?.name ?? '未分類'}，點一下改分類`}
+                aria-label={`${photo.name}：${category?.name ?? '未分類'}${BADGE[status] ? `（${BADGE[status]}）` : ''}，點一下改分類`}
               >
                 <Thumb thumbs={thumbs} id={photo.id} />
+                {BADGE[status] && <span className={`${styles.badge} ${styles[status]}`}>{BADGE[status]}</span>}
                 <span className={styles.cardName}>{photo.name}</span>
                 <span className={styles.cardCategory}>
                   <i style={{ background: category?.color ?? 'transparent', borderColor: category ? 'transparent' : 'var(--ink-subtle)' }} />

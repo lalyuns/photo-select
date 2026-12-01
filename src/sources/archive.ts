@@ -1,6 +1,6 @@
 // 歸檔流程：把每張已分類的照片複製到對應的分類資料夾。
-// 檢查畫面（軌道 D）呼叫 runArchive()，不用管同時複製、失敗重試這些細節。
-import type { Category } from '../types/model'
+// 再次歸檔時是「同步」：已經放對位置的跳過；改了分類的，從舊分類資料夾搬到新的（只動複本）。
+import type { ArchivedInfo, Category } from '../types/model'
 import type { ArchiveTarget, PhotoEntry, PhotoSource } from '../types/source'
 
 /** 同時複製幾張。太多會讓硬碟忙不過來，2～4 比較穩 */
@@ -8,14 +8,27 @@ const CONCURRENCY = 3
 
 export interface ArchiveJob {
   photo: PhotoEntry
+  categoryId: string
   folderName: string
+  /** 改了分類：舊的複本在哪裡，新複本存好後要刪掉 */
+  from?: { folderName: string; savedAs: string }
+}
+
+export interface ArchivePlan {
+  jobs: ArchiveJob[]
+  /** 已經在正確資料夾，不用動 */
+  unchanged: PhotoEntry[]
+  /** 沒有分類、所以沒有複製的照片 */
+  skipped: PhotoEntry[]
+  /** 第一次複製的張數 */
+  fresh: number
+  /** 改了分類、要搬的張數 */
+  moves: number
 }
 
 export interface ArchiveResult {
-  copied: { photo: PhotoEntry; folderName: string; savedAs: string }[]
-  failed: { photo: PhotoEntry; folderName: string; reason: string }[]
-  /** 沒有分類、所以沒有複製的照片 */
-  skipped: PhotoEntry[]
+  copied: { job: ArchiveJob; savedAs: string; moved: boolean }[]
+  failed: { job: ArchiveJob; reason: string }[]
 }
 
 export interface ArchiveProgress {
@@ -24,26 +37,53 @@ export interface ArchiveProgress {
   current?: string
 }
 
-/** 依照分類結果排出要複製的清單 */
+/**
+ * 依照分類結果排出要做的事。
+ * targetName：這次要存的位置名稱。跟上次歸檔是同一個位置，才會跳過或搬移；
+ * 換了位置就全部重新複製（舊位置的複本不動）。
+ */
 export function planArchive(
   photos: PhotoEntry[],
   assignments: Record<string, string>,
   categories: Category[],
-): { jobs: ArchiveJob[]; skipped: PhotoEntry[] } {
+  archived: Record<string, ArchivedInfo> = {},
+  targetName?: string,
+): ArchivePlan {
   const folderOf = new Map(categories.map((c) => [c.id, c.folderName]))
-  const jobs: ArchiveJob[] = []
-  const skipped: PhotoEntry[] = []
+  const plan: ArchivePlan = { jobs: [], unchanged: [], skipped: [], fresh: 0, moves: 0 }
   for (const photo of photos) {
-    const folderName = folderOf.get(assignments[photo.id])
-    if (folderName) jobs.push({ photo, folderName })
-    else skipped.push(photo)
+    const categoryId = assignments[photo.id]
+    const folderName = folderOf.get(categoryId)
+    if (!folderName) {
+      plan.skipped.push(photo)
+      continue
+    }
+    const before = archived[photo.id]
+    const sameTarget = before && (targetName === undefined || before.targetName === targetName)
+    if (sameTarget && before.folderName === folderName) {
+      plan.unchanged.push(photo)
+    } else if (sameTarget) {
+      plan.jobs.push({ photo, categoryId, folderName, from: { folderName: before.folderName, savedAs: before.savedAs } })
+      plan.moves++
+    } else {
+      plan.jobs.push({ photo, categoryId, folderName })
+      plan.fresh++
+    }
   }
-  return { jobs, skipped }
+  return plan
+}
+
+/** 上次歸檔到哪個位置（大多數照片的那個）；沒歸檔過回傳 undefined */
+export function lastTargetName(archived: Record<string, ArchivedInfo>): string | undefined {
+  const counts = new Map<string, number>()
+  for (const a of Object.values(archived)) counts.set(a.targetName, (counts.get(a.targetName) ?? 0) + 1)
+  let best: string | undefined
+  for (const [name, n] of counts) if (!best || n > (counts.get(best) ?? 0)) best = name
+  return best
 }
 
 export async function runArchive(options: {
   jobs: ArchiveJob[]
-  skipped?: PhotoEntry[]
   source: PhotoSource
   target: ArchiveTarget
   onProgress?(p: ArchiveProgress): void
@@ -51,7 +91,7 @@ export async function runArchive(options: {
   signal?: AbortSignal
 }): Promise<ArchiveResult> {
   const { jobs, source, target, onProgress, signal } = options
-  const result: ArchiveResult = { copied: [], failed: [], skipped: options.skipped ?? [] }
+  const result: ArchiveResult = { copied: [], failed: [] }
   let next = 0
   let done = 0
   onProgress?.({ done, total: jobs.length })
@@ -62,11 +102,16 @@ export async function runArchive(options: {
       const job = jobs[next++]
       try {
         const file = await source.getFile(job.photo.id)
+        // 先存新的，成功了才刪舊的：中途失敗最多多一份，不會少一份
         const savedAs = await target.copy(file, job.folderName)
-        result.copied.push({ ...job, savedAs })
+        let moved = false
+        if (job.from && target.removeCopy) {
+          moved = await target.removeCopy(job.from.folderName, job.from.savedAs, file.size).catch(() => false)
+        }
+        result.copied.push({ job, savedAs, moved })
       } catch (e) {
         // 一張失敗不影響其他張，最後再列出失敗清單
-        result.failed.push({ ...job, reason: describeError(e) })
+        result.failed.push({ job, reason: describeError(e) })
       }
       done++
       onProgress?.({ done, total: jobs.length, current: job.photo.name })

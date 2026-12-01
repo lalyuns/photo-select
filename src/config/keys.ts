@@ -52,7 +52,7 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 /** 按下一個鍵代表的動作 */
 export type KeyAction =
-  | { type: 'assign'; categoryId: string }
+  | { type: 'assign'; categoryId: string; group: boolean }
   | { type: 'undo' }
   | { type: 'next' }
   | { type: 'prev' }
@@ -82,7 +82,8 @@ export function resolveKey(e: KeyboardEvent, categories: Category[]): KeyAction 
 
   const code = normalizeCode(e.code)
   const category = categories.find((c) => c.key === code)
-  return category ? { type: 'assign', categoryId: category.id } : null
+  // 按住 Shift = 整組連拍一起分類（計畫五）
+  return category ? { type: 'assign', categoryId: category.id, group: e.shiftKey } : null
 }
 
 /**

@@ -9,8 +9,9 @@ import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
 import { useArchiveFlow } from '../hooks/useArchiveFlow'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
+import { lastTargetName, planArchive } from '../sources/archive'
 import { createThumbnailCache } from '../sources/thumbnails'
-import { useAppStore } from '../store/useAppStore'
+import { statusOf, useAppStore } from '../store/useAppStore'
 import type { PhotoEntry } from '../types/source'
 
 const UNSORTED = '__unsorted__'
@@ -20,7 +21,8 @@ export function ReviewScreen() {
   const photos = useAppStore((s) => s.photos)
   const categories = useAppStore((s) => s.categories)
   const assignments = useAppStore((s) => s.assignments)
-  const { reassign, goTo } = useAppStore.getState()
+  const archived = useAppStore((s) => s.archived)
+  const { reassign, goTo, setSortMode, assignAllUnsorted } = useAppStore.getState()
 
   const thumbs = useMemo(() => (source ? createThumbnailCache(source) : null), [source])
   useEffect(() => () => thumbs?.dispose(), [thumbs])
@@ -40,6 +42,18 @@ export function ReviewScreen() {
   const assigned = photos.length - unsorted
   const shown = filter === null ? photos : photos.filter((p) => (assignments[p.id] ?? UNSORTED) === filter)
   const deleteFolder = categories.find((c) => c.id === 'delete')?.folderName
+  const maybe = categories.find((c) => c.id === 'maybe')
+  const changed = photos.filter((p) => statusOf(p.id, assignments, archived, categories) === 'changed').length
+
+  // 再次歸檔：假設存到上次的位置，會做哪些事
+  const lastTarget = lastTargetName(archived)
+  const preview = planArchive(photos, assignments, categories, archived, lastTarget)
+
+  /** 計畫三：逐張處理還沒分類的照片（整理畫面只停在未分類的） */
+  function sortUnsorted() {
+    setSortMode('unsorted')
+    goTo('sort')
+  }
 
   return (
     <Ambient photo={backdrop.url}>
@@ -48,7 +62,7 @@ export function ReviewScreen() {
           <header className={styles.header}>
             <div>
               <h1 id="review-title">最後看一眼，再歸檔。</h1>
-              <p>{photos.length} 張照片 · 點照片改分類</p>
+              <p>{photos.length} 張照片 · 點照片改分類{Object.keys(archived).length > 0 && ` · ${Object.keys(archived).length} 張已歸檔`}</p>
             </div>
             <Button size="lg" className={styles.wideButton} onClick={() => goTo('sort')}>繼續整理</Button>
           </header>
@@ -72,8 +86,24 @@ export function ReviewScreen() {
             )}
           </nav>
 
+          {/* 計畫三：還沒分類的照片，可以逐張處理或先挑出來看 */}
+          {unsorted > 0 && (
+            <div className={styles.notice} role="status">
+              <span>還有 <b>{unsorted}</b> 張沒分類，歸檔時不會複製。</span>
+              <Button size="sm" variant="primary" onClick={sortUnsorted}>逐張處理</Button>
+              {filter !== UNSORTED && <Button size="sm" onClick={() => setFilter(UNSORTED)}>只看這些</Button>}
+            </div>
+          )}
+
           {shown.length > 0 ? (
-            <PhotoGrid photos={shown} assignments={assignments} categories={categories} thumbs={thumbs} onOpen={setEditing} />
+            <PhotoGrid
+              photos={shown}
+              assignments={assignments}
+              categories={categories}
+              thumbs={thumbs}
+              statusOf={(id) => statusOf(id, assignments, archived, categories)}
+              onOpen={setEditing}
+            />
           ) : (
             <p className={styles.empty}>這個分類目前沒有照片。</p>
           )}
@@ -81,10 +111,10 @@ export function ReviewScreen() {
           <footer className={styles.footer}>
             <p>
               原始照片保留{deleteFolder ? `；「刪除」先歸入「${deleteFolder}」資料夾` : ''}。
-              {unsorted > 0 && <strong>　還有 {unsorted} 張沒分類，不會複製。</strong>}
+              {changed > 0 && <strong>　{changed} 張改了分類，歸檔時會把複本搬到新的分類資料夾。</strong>}
             </p>
             <Button variant="primary" className={styles.wideButton} onClick={archive.open} disabled={assigned === 0}>
-              確認歸檔
+              {Object.keys(archived).length > 0 ? '同步歸檔' : '確認歸檔'}
             </Button>
           </footer>
         </section>
@@ -102,21 +132,47 @@ export function ReviewScreen() {
         onClose={() => setEditing(null)}
       />
 
-      {/* Figma「確認｜歸檔方式」 */}
+      {/* Figma「確認｜歸檔方式」；再次歸檔時列出會新增、搬移、跳過幾張 */}
       <Dialog
         open={archive.phase === 'confirm'}
-        title="確認歸檔"
+        title={lastTarget ? '同步歸檔' : '確認歸檔'}
         onClose={archive.close}
         actions={
-          <>
-            <Button variant="primary" onClick={archive.chooseTarget}>確認，選擇儲存位置</Button>
-            <Button onClick={archive.close}>返回檢查</Button>
-          </>
+          unsorted > 0 && maybe ? (
+            <>
+              <Button variant="primary" onClick={() => { assignAllUnsorted(maybe.id); void archive.chooseTarget() }}>
+                未分類的歸入「{maybe.name}」，選擇位置
+              </Button>
+              <Button onClick={archive.chooseTarget}>只歸檔已分類的</Button>
+              <Button variant="ghost" onClick={archive.close}>返回檢查</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="primary" onClick={archive.chooseTarget}>確認，選擇儲存位置</Button>
+              <Button onClick={archive.close}>返回檢查</Button>
+            </>
+          )
         }
       >
-        <p>依分類複製 {assigned} 張到資料夾，原始照片保留。</p>
+        {lastTarget ? (
+          <>
+            <p>上次歸檔到「{lastTarget}」。再選一次「{lastTarget}」的話：</p>
+            <ul className={styles.planList}>
+              <li><span>新複製</span><b>{preview.fresh} 張</b></li>
+              <li><span>改了分類，從舊分類資料夾搬到新的</span><b>{preview.moves} 張</b></li>
+              <li><span>已經在正確資料夾，跳過</span><b>{preview.unchanged.length} 張</b></li>
+            </ul>
+            <p className={styles.muted}>只搬我們放的複本，原始照片不動。選別的位置則全部重新複製一份。</p>
+          </>
+        ) : (
+          <p>依分類複製 {assigned} 張到資料夾，原始照片保留。</p>
+        )}
         {deleteFolder && <p>「刪除」先歸入「{deleteFolder}」資料夾，確認後再自己刪掉。</p>}
-        {unsorted > 0 && <p className={styles.muted}>還有 {unsorted} 張沒分類，不會複製。</p>}
+        {unsorted > 0 && (
+          <p className={styles.muted}>
+            還有 {unsorted} 張沒分類{maybe ? `：可以一起歸入「${maybe.name}」，或先不複製。` : '，不會複製。'}
+          </p>
+        )}
       </Dialog>
 
       <Dialog

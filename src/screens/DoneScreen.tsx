@@ -29,8 +29,15 @@ export function DoneScreen() {
           {summary ? (
             <>
               <p className={styles.doneLead}>
-                {summary.simulated ? '示範模式：' : ''}已複製 {summary.copied} 張到「{summary.targetName}」。
+                {summary.simulated ? '示範模式：' : ''}
+                {summary.copied > 0 || summary.moved === 0 ? `已複製 ${summary.copied} 張到「${summary.targetName}」。` : `已同步「${summary.targetName}」。`}
               </p>
+              {(summary.moved > 0 || summary.unchanged > 0) && (
+                <p className={styles.muted}>
+                  {summary.moved > 0 && `${summary.moved} 張改了分類，複本已搬到新的分類資料夾。`}
+                  {summary.unchanged > 0 && `${summary.unchanged} 張已經在正確位置，沒有動。`}
+                </p>
+              )}
               {folders.length > 0 && (
                 <ul className={styles.folderList}>
                   {folders.map(([name, n]) => <li key={name}><span><Icon name="folder" size={16} /> {name}</span><b>{n} 張</b></li>)}
@@ -45,8 +52,9 @@ export function DoneScreen() {
           ) : (
             <p className={styles.muted}>還沒有歸檔。</p>
           )}
+          <p className={styles.muted}>分類紀錄已保存：之後再開這個資料夾，可以修改分類並同步。</p>
           <div className={styles.doneActions}>
-            <Button onClick={() => goTo('review')}>回看結果</Button>
+            <Button onClick={() => goTo('review')}>回看、修改分類</Button>
             <Button variant="primary" onClick={() => goTo('start')}>再整理一組</Button>
           </div>
         </section>
