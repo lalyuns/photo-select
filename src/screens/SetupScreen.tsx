@@ -67,9 +67,10 @@ export function SetupScreen() {
   // 按下新快捷鍵之後
   function applyKey(row: Row, code: string) {
     setCapturingId(null)
+    setMessage(null)
     if (code === row.key) return
     if (!isAssignable(code)) {
-      setMessage({ text: `「${keyLabel(code)}」是系統功能鍵，請用 A–Z 或 0–9。`, error: true })
+      setMessage({ text: `${keyLabel(code)} 不能用，請用 A–Z 或 0–9`, error: true })
       return
     }
     const other = findConflict(rows, code, row.id)
@@ -79,7 +80,6 @@ export function SetupScreen() {
       return
     }
     update(row.id, { key: code })
-    setMessage({ text: `「${row.name}」改用 ${keyLabel(code)}。` })
   }
 
   function addCategory(name: string, key: string) {
@@ -87,12 +87,10 @@ export function SetupScreen() {
     const color = pickColor(rows.map((r) => r.color))
     setRows((list) => [...list, { id, name, key, color, folderName: name, folderTouched: false }])
     setAdding(false)
-    setMessage({ text: `已新增「${name}」，快捷鍵 ${keyLabel(key)}。` })
   }
 
   function remove(row: Row) {
     setRows((list) => list.filter((r) => r.id !== row.id))
-    setMessage({ text: `已移除「${row.name}」。` })
   }
 
   // 檢查草稿有沒有問題
@@ -126,13 +124,9 @@ export function SetupScreen() {
     goTo('sort')
   }
 
-  // 企劃 C3：有自訂分類時，提示「保留」可以移除
-  const hasCustom = rows.some((r) => !DEFAULT_CATEGORIES.some((d) => d.id === r.id))
-  const keepRow = rows.find((r) => r.id === 'keep')
   const skipped = formatUnsupported(unsupported)
-  const subtitle =
-    message?.text ??
-    (hasCustom && keepRow ? `已有自訂分類，「${keepRow.name}」不需要的話可以移除。` : '一個分類、一個按鍵、一個資料夾。')
+  // 只在出錯時顯示文字；新增、移除、改鍵看表格就知道
+  const subtitle = message?.error ? message.text : null
 
   return (
     <Ambient photo={backdrop.url}>
@@ -140,12 +134,12 @@ export function SetupScreen() {
         <section className={`glass-panel ${styles.panel}`} aria-labelledby="setup-title">
           <header className={styles.header}>
             <h1 id="setup-title">分類與快捷鍵</h1>
-            <p className={message?.error ? styles.error : undefined} aria-live="polite">{subtitle}</p>
             {!midSort && sourceLabel && (
               <p className={styles.source}>
-                「{sourceLabel}」共 {photos.length} 張{skipped && `；另有 ${skipped}暫不支援，已略過`}。
+                {sourceLabel} · {photos.length} 張{skipped && `（略過 ${skipped}）`}
               </p>
             )}
+            <p className={styles.error} aria-live="polite">{subtitle}</p>
           </header>
 
           <div className={styles.table} role="table" aria-label="分類設定">
@@ -225,7 +219,7 @@ export function SetupScreen() {
               <label>
                 <input type="checkbox" checked={settings.batchOn} onChange={(e) => updateSettings({ batchOn: e.target.checked })} />
                 <span>
-                  分批整理，每批
+                  分批，每批
                   <select
                     value={settings.batchSize}
                     disabled={!settings.batchOn}
@@ -235,35 +229,32 @@ export function SetupScreen() {
                     {BATCH_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>
                   張
-                  <small>{photos.length} 張分成 {batchCount} 批，每批做完有小結，可以休息。</small>
+                  <small>分成 {batchCount} 批</small>
                 </span>
               </label>
             )}
             <label>
               <input type="checkbox" checked={settings.burstGrouping} onChange={(e) => updateSettings({ burstGrouping: e.target.checked })} />
               <span>
-                自動找出連拍
-                <small>拍攝時間相近、畫面相似的照片算一組；按住 Shift 再按分類鍵，整組一起分。</small>
+                自動識別連拍
+                <small>按 ⇧ Shift 比較整組</small>
               </span>
             </label>
             <label>
               <input type="checkbox" checked={settings.soundOn} onChange={(e) => updateSettings({ soundOn: e.target.checked })} />
               <span>
-                分類時播放提示音
-                <small>每個分類一個音高；畫面邊框也會閃一下分類的顏色。</small>
+                播放提示音
               </span>
             </label>
           </fieldset>
 
           <div className={styles.rules}>
-            <p>← → 切換 · Z／⌘Z 撤回 · 空白鍵放大</p>
-            <p>設定可沿用；輸入文字時暫停分類快捷鍵。</p>
+            <p>← → 切換 · Z 撤回 · 空白鍵放大</p>
           </div>
 
           <footer className={styles.footer}>
             <span>
-              設定可沿用到下一組照片。
-              <button type="button" className={styles.reset} onClick={() => { setRows(toRows(DEFAULT_CATEGORIES)); setMessage({ text: '已恢復預設的三個分類，按下方按鈕後才會生效。' }) }}>
+              <button type="button" className={styles.reset} onClick={() => setRows(toRows(DEFAULT_CATEGORIES))}>
                 恢復預設
               </button>
             </span>
@@ -297,9 +288,7 @@ export function SetupScreen() {
               <Button
                 variant="primary"
                 onClick={() => {
-                  const row = rows.find((r) => r.id === conflict.rowId)
                   update(conflict.rowId, { key: conflict.suggestion! })
-                  setMessage({ text: `「${row?.name}」改用 ${keyLabel(conflict.suggestion!)}。` })
                   setConflict(null)
                 }}
               >

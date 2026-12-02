@@ -22,13 +22,14 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose(): void }
             <dd>{c.name}</dd>
           </div>
         ))}
-        <div><dt><Keycap code="ShiftLeft" label="⇧" /> ＋ 分類鍵</dt><dd>整組連拍一起分</dd></div>
+        <div><dt><Keycap code="ShiftLeft" label="⇧" /></dt><dd>比較連拍</dd></div>
+        <div><dt><Keycap code="ShiftLeft" label="⇧" /> ＋ 分類鍵</dt><dd>整組一起分</dd></div>
         <div><dt><Keycap code="ArrowLeft" /> <Keycap code="ArrowRight" /></dt><dd>切換照片</dd></div>
         <div><dt><Keycap code="KeyZ" /> 或 <Keycap code="KeyZ" label="⌘Z" /></dt><dd>撤回上一筆</dd></div>
         <div><dt><Keycap code="Space" /></dt><dd>放大照片</dd></div>
         <div><dt><Keycap code="Slash" /></dt><dd>打開這個說明</dd></div>
       </dl>
-      <p className={styles.note}>照片只在你的電腦上處理，不會上傳。分類紀錄自動保存，之後可以從首頁的「整理紀錄」再開來修改。</p>
+      <p className={styles.note}>照片留在本機，原檔不動，紀錄自動保存。</p>
     </Dialog>
   )
 }

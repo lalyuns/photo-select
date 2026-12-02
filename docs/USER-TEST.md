@@ -80,7 +80,7 @@
 |---|---|---|
 | 分類提示（邊框、聲音） | 會不會再說「不知道有沒有按到」；有沒有人關掉聲音 | `assign` |
 | 分批 | 用了幾張一批；小結時有沒有休息或直接按 Enter | `batch` |
-| 連拍 | 有沒有用 Shift 整組分；整組分完又撤回的次數 | `assign_group`、`undo`、`burst` |
+| 連拍 | 有沒有按 Shift 打開比較、同組分到不同類；有沒有用 Shift＋分類鍵整組分 | `burst_open`、`assign_group`、`undo`、`burst` |
 | 未分類 | 檢查時有沒有按「逐張處理」或「歸入待考慮」 | `assign_unsorted`、`screen` |
 | 再次編輯 | 從「整理紀錄」重開、改分類、同步歸檔 | `record`、`reassign`、`archive`（`moved`） |
 | 安裝成 App | 願不願意安裝；裝了之後從哪裡打開 | `note`（install） |

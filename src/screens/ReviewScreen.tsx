@@ -41,7 +41,6 @@ export function ReviewScreen() {
   const unsorted = counts.get(UNSORTED) ?? 0
   const assigned = photos.length - unsorted
   const shown = filter === null ? photos : photos.filter((p) => (assignments[p.id] ?? UNSORTED) === filter)
-  const deleteFolder = categories.find((c) => c.id === 'delete')?.folderName
   const maybe = categories.find((c) => c.id === 'maybe')
   const changed = photos.filter((p) => statusOf(p.id, assignments, archived, categories) === 'changed').length
 
@@ -61,8 +60,8 @@ export function ReviewScreen() {
         <section className={`glass-panel ${styles.panel}`} aria-labelledby="review-title">
           <header className={styles.header}>
             <div>
-              <h1 id="review-title">最後看一眼，再歸檔。</h1>
-              <p>{photos.length} 張照片 · 點照片改分類{Object.keys(archived).length > 0 && ` · ${Object.keys(archived).length} 張已歸檔`}</p>
+              <h1 id="review-title">檢查結果</h1>
+              <p>{photos.length} 張{Object.keys(archived).length > 0 && ` · 已歸檔 ${Object.keys(archived).length}`}</p>
             </div>
             <Button size="lg" className={styles.wideButton} onClick={() => goTo('sort')}>繼續整理</Button>
           </header>
@@ -89,7 +88,7 @@ export function ReviewScreen() {
           {/* 計畫三：還沒分類的照片，可以逐張處理或先挑出來看 */}
           {unsorted > 0 && (
             <div className={styles.notice} role="status">
-              <span>還有 <b>{unsorted}</b> 張沒分類，歸檔時不會複製。</span>
+              <span><b>{unsorted}</b> 張未分類</span>
               <Button size="sm" variant="primary" onClick={sortUnsorted}>逐張處理</Button>
               {filter !== UNSORTED && <Button size="sm" onClick={() => setFilter(UNSORTED)}>只看這些</Button>}
             </div>
@@ -105,13 +104,13 @@ export function ReviewScreen() {
               onOpen={setEditing}
             />
           ) : (
-            <p className={styles.empty}>這個分類目前沒有照片。</p>
+            <p className={styles.empty}>沒有照片</p>
           )}
 
           <footer className={styles.footer}>
             <p>
-              原始照片保留{deleteFolder ? `；「刪除」先歸入「${deleteFolder}」資料夾` : ''}。
-              {changed > 0 && <strong>　{changed} 張改了分類，歸檔時會把複本搬到新的分類資料夾。</strong>}
+              原檔不動
+              {changed > 0 && <strong> · {changed} 張待同步</strong>}
             </p>
             <Button variant="primary" className={styles.wideButton} onClick={archive.open} disabled={assigned === 0}>
               {Object.keys(archived).length > 0 ? '同步歸檔' : '確認歸檔'}
@@ -141,38 +140,32 @@ export function ReviewScreen() {
           unsorted > 0 && maybe ? (
             <>
               <Button variant="primary" onClick={() => { assignAllUnsorted(maybe.id); void archive.chooseTarget() }}>
-                未分類的歸入「{maybe.name}」，選擇位置
+                未分類歸入「{maybe.name}」
               </Button>
-              <Button onClick={archive.chooseTarget}>只歸檔已分類的</Button>
-              <Button variant="ghost" onClick={archive.close}>返回檢查</Button>
+              <Button onClick={archive.chooseTarget}>略過未分類</Button>
+              <Button variant="ghost" onClick={archive.close}>返回</Button>
             </>
           ) : (
             <>
-              <Button variant="primary" onClick={archive.chooseTarget}>確認，選擇儲存位置</Button>
-              <Button onClick={archive.close}>返回檢查</Button>
+              <Button variant="primary" onClick={archive.chooseTarget}>選擇位置</Button>
+              <Button onClick={archive.close}>返回</Button>
             </>
           )
         }
       >
         {lastTarget ? (
           <>
-            <p>上次歸檔到「{lastTarget}」。再選一次「{lastTarget}」的話：</p>
+            <p>存到「{lastTarget}」：</p>
             <ul className={styles.planList}>
-              <li><span>新複製</span><b>{preview.fresh} 張</b></li>
-              <li><span>改了分類，從舊分類資料夾搬到新的</span><b>{preview.moves} 張</b></li>
-              <li><span>已經在正確資料夾，跳過</span><b>{preview.unchanged.length} 張</b></li>
+              <li><span>新複製</span><b>{preview.fresh}</b></li>
+              <li><span>搬到新分類</span><b>{preview.moves}</b></li>
+              <li><span>不用動</span><b>{preview.unchanged.length}</b></li>
             </ul>
-            <p className={styles.muted}>只搬我們放的複本，原始照片不動。選別的位置則全部重新複製一份。</p>
           </>
         ) : (
-          <p>依分類複製 {assigned} 張到資料夾，原始照片保留。</p>
+          <p>複製 {assigned} 張，原檔不動</p>
         )}
-        {deleteFolder && <p>「刪除」先歸入「{deleteFolder}」資料夾，確認後再自己刪掉。</p>}
-        {unsorted > 0 && (
-          <p className={styles.muted}>
-            還有 {unsorted} 張沒分類{maybe ? `：可以一起歸入「${maybe.name}」，或先不複製。` : '，不會複製。'}
-          </p>
-        )}
+        {unsorted > 0 && <p className={styles.muted}>{unsorted} 張未分類</p>}
       </Dialog>
 
       <Dialog

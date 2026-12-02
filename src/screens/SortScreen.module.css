@@ -106,6 +106,8 @@
   white-space: nowrap;
 }
 .status span { color: var(--ink-muted); }
+.statusCategory { display: flex; align-items: center; gap: 6px; }
+.statusCategory i { width: 9px; height: 9px; border-radius: 50%; }
 .statusUndo {
   padding: 0;
   border: 0;
@@ -149,11 +151,14 @@
   font-size: var(--text-sm);
   white-space: nowrap;
 }
-.burst span { color: var(--ink-muted); }
+button.burst { border: 0; font: inherit; cursor: pointer; }
+button.burst:hover { background: rgba(255, 255, 255, 0.75); }
+.burstOn { box-shadow: inset 0 0 0 2px var(--ink); }
 .burstQuiet { color: var(--ink-subtle); }
-@media (max-width: 1180px) {
-  .burst span { display: none; }
-}
+.burst:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 比較連拍時，照片往上讓出小圖列的位置 */
+.stageCompare { bottom: 238px; }
 
 /* 計畫一：分類回饋。邊框閃一下分類色 + 照片中間出現「→ 分類」 */
 .edge {

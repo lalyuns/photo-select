@@ -61,7 +61,9 @@ export function computeBatches(count: number, size: number | null, groupOf: numb
   while (start < count) {
     starts.push(start)
     let end = Math.min(start + size, count)
-    while (groupOf && end < count && groupOf[end] === groupOf[end - 1]) end++
+    // 很長的一組（例如上百張幾乎一樣的截圖）最多延長半批，免得分批失去意義
+    const limit = Math.min(count, start + Math.ceil(size * 1.5))
+    while (groupOf && end < limit && groupOf[end] === groupOf[end - 1]) end++
     start = end
   }
   return starts

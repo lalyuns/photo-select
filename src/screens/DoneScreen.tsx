@@ -19,7 +19,7 @@ export function DoneScreen() {
   const folders = Object.entries(summary?.byFolder ?? {}).sort(
     ([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),
   )
-  const title = summary?.stopped ? '已停止歸檔。' : '照片，各就各位。'
+  const title = summary?.stopped ? '已停止' : '完成'
 
   return (
     <Ambient photo={backdrop.url}>
@@ -30,12 +30,11 @@ export function DoneScreen() {
             <>
               <p className={styles.doneLead}>
                 {summary.simulated ? '示範模式：' : ''}
-                {summary.copied > 0 || summary.moved === 0 ? `已複製 ${summary.copied} 張到「${summary.targetName}」。` : `已同步「${summary.targetName}」。`}
+                {summary.copied > 0 || summary.moved === 0 ? `${summary.copied} 張 → 「${summary.targetName}」` : `已同步「${summary.targetName}」`}
               </p>
               {(summary.moved > 0 || summary.unchanged > 0) && (
                 <p className={styles.muted}>
-                  {summary.moved > 0 && `${summary.moved} 張改了分類，複本已搬到新的分類資料夾。`}
-                  {summary.unchanged > 0 && `${summary.unchanged} 張已經在正確位置，沒有動。`}
+                  {[summary.moved > 0 && `搬到新分類 ${summary.moved}`, summary.unchanged > 0 && `不用動 ${summary.unchanged}`].filter(Boolean).join(' · ')}
                 </p>
               )}
               {folders.length > 0 && (
@@ -44,17 +43,16 @@ export function DoneScreen() {
                 </ul>
               )}
               <p className={styles.muted}>
-                {summary.simulated ? '這個瀏覽器不能寫檔，所以沒有真的寫入；請用 Chrome 或 Edge。' : '原始照片都還在原處。'}
-                {summary.skipped > 0 && ` ${summary.skipped} 張沒分類，沒有複製。`}
-                {summary.failed.length > 0 && ` ${summary.failed.length} 張複製失敗。`}
+                {summary.simulated ? '沒有真的寫入（需要 Chrome 或 Edge）' : '原檔不動'}
+                {summary.skipped > 0 && ` · ${summary.skipped} 張未分類`}
+                {summary.failed.length > 0 && ` · ${summary.failed.length} 張失敗`}
               </p>
             </>
           ) : (
-            <p className={styles.muted}>還沒有歸檔。</p>
+            <p className={styles.muted}>還沒有歸檔</p>
           )}
-          <p className={styles.muted}>分類紀錄已保存：之後再開這個資料夾，可以修改分類並同步。</p>
           <div className={styles.doneActions}>
-            <Button onClick={() => goTo('review')}>回看、修改分類</Button>
+            <Button onClick={() => goTo('review')}>修改分類</Button>
             <Button variant="primary" onClick={() => goTo('start')}>再整理一組</Button>
           </div>
         </section>

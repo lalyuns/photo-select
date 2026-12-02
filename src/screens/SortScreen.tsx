@@ -3,11 +3,12 @@
 // 計畫一：分類後畫面邊框閃一下、中間出現「→ 分類」、播放短音。
 // 計畫二：照片多時分批，每批完成給一個小結。
 // 計畫三：從檢查畫面「逐張處理」進來時，只停在還沒分類的照片。
-// 計畫五：連拍同一組時顯示「連拍 2／5」，Shift＋分類鍵整組一起分。
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+// 計畫五：連拍同一組時顯示「2／5」。單按 Shift 打開整組小圖，一張張比較、分到不同類；Shift＋分類鍵整組一起分。
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Ambient } from '../components/Ambient'
 import { HelpDialog } from '../components/HelpDialog'
 import { BottomBar } from '../components/sort/BottomBar'
+import { BurstStrip } from '../components/sort/BurstStrip'
 import { ProgressLine } from '../components/sort/ProgressLine'
 import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
@@ -17,6 +18,7 @@ import { resolveKey } from '../config/keys'
 import { playAssign, playBatchDone, playUndo } from '../feedback/sound'
 import { usePhotoWindow } from '../hooks/usePhotoWindow'
 import { logEvent } from '../research/eventLog'
+import { createThumbnailCache } from '../sources/thumbnails'
 import { batchIndexOf, computeBatches, groupMembers, useAppStore } from '../store/useAppStore'
 import styles from './SortScreen.module.css'
 
@@ -36,6 +38,18 @@ function batchStarts() {
   return computeBatches(photos.length, settings.batchOn ? settings.batchSize : null, groupOf)
 }
 
+/** 跳到某組連拍之後的下一張（「只看未分類」時跳到下一張未分類的） */
+function jumpPast(end: number) {
+  const { photos, assignments, sortMode, jumpTo } = useAppStore.getState()
+  if (sortMode === 'unsorted') {
+    const order = [...photos.keys()].slice(end + 1).concat([...photos.keys()].slice(0, end + 1))
+    const target = order.find((i) => !assignments[photos[i].id])
+    if (target !== undefined) jumpTo(target)
+    return
+  }
+  jumpTo(Math.min(end + 1, photos.length - 1))
+}
+
 export function SortScreen() {
   const source = useAppStore((s) => s.source)
   const sourceLabel = useAppStore((s) => s.sourceLabel)
@@ -49,7 +63,7 @@ export function SortScreen() {
   const groupOf = useAppStore((s) => s.groupOf)
   const burst = useAppStore((s) => s.burst)
   // 動作函式不會變，直接從 store 拿
-  const { next, prev, jumpTo, goTo, setSortMode, updateSettings } = useAppStore.getState()
+  const { jumpTo, goTo, setSortMode, updateSettings } = useAppStore.getState()
 
   const current = photos[cursor]
   const { url, error, loading } = usePhotoWindow(source, photos, cursor)
@@ -66,12 +80,50 @@ export function SortScreen() {
   // 照片檔案壞掉、瀏覽器解不開時
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
+  // 連拍比較（計畫五）：打開時記住是哪一組；游標離開這組就自動收起
+  const [burstGroup, setBurstGroup] = useState<number | null>(null)
+  const burstRef = useRef<number | null>(null)
+  useEffect(() => {
+    burstRef.current = burstGroup
+  }, [burstGroup])
+  const burstOpen = burstGroup !== null && groupOf?.[cursor] === burstGroup
+  // 連拍小圖用的縮圖（比檢查畫面小）
+  const thumbs = useMemo(() => (source ? createThumbnailCache(source, { width: 240, max: 60 }) : null), [source])
+  useEffect(() => () => thumbs?.dispose(), [thumbs])
+
+  /** 打開／收起連拍比較 */
+  function toggleBurst() {
+    const { groupOf, cursor } = useAppStore.getState()
+    if (burstRef.current !== null) {
+      setBurstGroup(null)
+      return
+    }
+    if (groupMembers(groupOf, cursor).length < 2 || !groupOf) return
+    setBurstGroup(groupOf[cursor])
+    logEvent('burst_open', { size: groupMembers(groupOf, cursor).length })
+  }
+
   /** 分類（鍵盤和點擊共用）：group = 整組連拍一起分 */
   function doAssign(categoryId: string, group = false) {
     const before = useAppStore.getState()
-    const members = group ? groupMembers(before.groupOf, before.cursor).length : 1
+    const groupIdx = groupMembers(before.groupOf, before.cursor)
+    const members = group ? groupIdx.length : 1
+    const comparing = burstRef.current !== null && groupIdx.length > 1
     if (members > 1) before.assignGroup(categoryId)
     else before.assign(categoryId)
+
+    if (comparing) {
+      // 比較中：分完這張，跳到同組下一張還沒分的；整組都分好就收起、跳到這組之後
+      const st = useAppStore.getState()
+      const pos = groupIdx.indexOf(before.cursor)
+      const rest = [...groupIdx.slice(pos + 1), ...groupIdx.slice(0, pos)]
+      const nextInGroup = members > 1 ? undefined : rest.find((i) => !st.assignments[st.photos[i].id])
+      if (nextInGroup !== undefined) st.jumpTo(nextInGroup)
+      else {
+        setBurstGroup(null)
+        jumpPast(groupIdx[groupIdx.length - 1])
+      }
+    }
     const after = useAppStore.getState()
 
     setFeedback({ categoryId, count: members, n: performance.now() })
@@ -103,31 +155,62 @@ export function SortScreen() {
   // 鍵盤處理只註冊一次，用 ref 拿到最新的函式
   const assignRef = useRef(doAssign)
   const undoRef = useRef(doUndo)
+  const toggleBurstRef = useRef(toggleBurst)
   useEffect(() => {
     assignRef.current = doAssign
     undoRef.current = doUndo
+    toggleBurstRef.current = toggleBurst
   })
 
   // 鍵盤：按鍵 → resolveKey 翻成動作 → store。對話框開著時交給對話框自己處理
   useEffect(() => {
+    // 「單按 Shift」：Shift 放開前沒有按其他鍵，才算（Shift＋分類鍵是整組分）
+    let shiftAlone = false
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Shift') {
+        if (!e.repeat) shiftAlone = true
+        return
+      }
+      shiftAlone = false
       if (overlayRef.current) return
-      const { categories, next, prev } = useAppStore.getState()
-      const action = resolveKey(e, categories)
+      const action = resolveKey(e, useAppStore.getState().categories)
       if (!action) return
       e.preventDefault()
       switch (action.type) {
         case 'assign': assignRef.current(action.categoryId, action.group); break
         case 'undo': undoRef.current(); break
-        case 'next': next(); break
-        case 'prev': prev(); break
+        case 'next': step(1); break
+        case 'prev': step(-1); break
         case 'zoom': setOverlay('zoom'); break
         case 'help': setOverlay('help'); break
+        case 'close': setBurstGroup(null); break
       }
     }
+    function onKeyUp(e: KeyboardEvent) {
+      if (e.key !== 'Shift') return
+      if (shiftAlone && !overlayRef.current) toggleBurstRef.current()
+      shiftAlone = false
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
   }, [])
+
+  /** ← →：比較連拍時只在這組裡移動 */
+  function step(delta: 1 | -1) {
+    const { groupOf, cursor, next, prev, jumpTo } = useAppStore.getState()
+    if (burstRef.current !== null) {
+      const m = groupMembers(groupOf, cursor)
+      const pos = m.indexOf(cursor) + delta
+      if (pos >= 0 && pos < m.length) jumpTo(m[pos])
+      return
+    }
+    if (delta > 0) next()
+    else prev()
+  }
 
   // 回饋動畫播完就收掉
   useEffect(() => {
@@ -157,17 +240,9 @@ export function SortScreen() {
   const members = groupMembers(groupOf, cursor)
   const inBurst = members.length > 1
 
-  const nameOf = (id?: string) => categories.find((c) => c.id === id)?.name
-  const last = history.at(-1)
-
-  // 狀態提示（Figma「狀態提示」）
-  const currentName = current ? nameOf(assignments[current.id]) : undefined
-  let message = '按分類鍵，接著看下一張。'
-  if (sortMode === 'unsorted' && unsortedCount === 0) message = '未分類的都處理好了，回到檢查畫面…'
-  else if (photos.length > 0 && unsortedCount === 0) message = `目前：${currentName}・全部分好了，可以檢查結果。`
-  else if (last?.group && last.cursor < cursor) message = `上一組（${last.group.length} 張）→ ${nameOf(last.next)}`
-  else if (last && last.cursor === cursor - 1) message = `上一張 → ${nameOf(last.next)}`
-  else if (currentName) message = `目前：${currentName}`
+  // 狀態提示：只留檔名、目前分類（色點），全部分完時才多一句
+  const currentCategory = current ? categories.find((c) => c.id === assignments[current.id]) : undefined
+  const allDone = photos.length > 0 && unsortedCount === 0
 
   // 這一批的小結
   const doneStart = starts[batchDone] ?? 0
@@ -194,32 +269,41 @@ export function SortScreen() {
           <Icon name="back" />
           <b>{sourceLabel}</b>
           {sortMode === 'unsorted' ? (
-            <span>未分類剩 {unsortedCount} 張</span>
+            <span>未分類 {unsortedCount}</span>
           ) : batched ? (
-            <span>第 {batch + 1}／{starts.length} 批 · {cursor - batchStart + 1} / {batchEnd - batchStart}</span>
+            <span>{batch + 1}／{starts.length} 批 · {cursor - batchStart + 1} / {batchEnd - batchStart}</span>
           ) : (
             <span>{cursor + 1} / {photos.length}</span>
           )}
         </button>
 
         {/* 連拍提示／分析進度 */}
+        {/* 連拍：點一下或單按 Shift 打開整組比較 */}
         {inBurst ? (
-          <p className={`glass ${styles.burst}`}>
+          <button
+            type="button"
+            className={`glass ${styles.burst} ${burstOpen ? styles.burstOn : ''}`}
+            onClick={toggleBurst}
+            aria-pressed={burstOpen}
+            title="Shift：比較整組 · Shift＋分類鍵：整組分類"
+          >
             <Icon name="stack" size={15} />
-            <b>連拍 {members.indexOf(cursor) + 1}／{members.length}</b>
-            <span>⇧ Shift＋分類鍵：整組一起分</span>
-          </p>
+            <b>{members.indexOf(cursor) + 1}／{members.length}</b>
+            <Keycap code="ShiftLeft" label="⇧" />
+          </button>
         ) : (
           burst && burst.total > 1 && (
-            <p className={`glass ${styles.burst} ${styles.burstQuiet}`}>分析連拍中 {Math.round((burst.done / burst.total) * 100)}%</p>
+            <p className={`glass ${styles.burst} ${styles.burstQuiet}`} title="分析連拍中">
+              <Icon name="stack" size={15} />
+              {Math.round((burst.done / burst.total) * 100)}%
+            </p>
           )
         )}
 
         {/* 工具列/右 */}
         <div className={`glass ${styles.tools}`}>
-          <button type="button" className={styles.tool} onClick={doUndo} disabled={history.length === 0}>
+          <button type="button" className={styles.tool} onClick={doUndo} disabled={history.length === 0} aria-label="撤回" title="撤回">
             <Icon name="undo" />
-            撤回
             <Keycap code="KeyZ" label="⌘Z" />
           </button>
           <button
@@ -232,18 +316,17 @@ export function SortScreen() {
           >
             <Icon name={settings.soundOn ? 'sound' : 'mute'} />
           </button>
-          <button type="button" className={styles.tool} onClick={() => goTo('setup')}>
+          <button type="button" className={styles.tool} onClick={() => goTo('setup')} aria-label="分類設定" title="分類設定">
             <Icon name="sliders" />
-            分類設定
           </button>
+          <button type="button" className={styles.tool} onClick={() => setOverlay('help')} aria-label="說明" title="說明">?</button>
           <Button variant="primary" size="sm" onClick={() => goTo('review')}>檢查結果</Button>
-          <button type="button" className={styles.helpLink} onClick={() => setOverlay('help')}>說明</button>
         </div>
 
         {/* 目前照片 */}
-        <figure className={styles.stage}>
+        <figure className={`${styles.stage} ${burstOpen ? styles.stageCompare : ''}`}>
           {error || (url && url === brokenUrl) ? (
-            <p className={styles.error}>這張讀不到：{error ?? '檔案可能已損壞'}。可以照樣分類，或按 → 跳過。</p>
+            <p className={styles.error}>這張讀不到</p>
           ) : (
             url && (
               <img
@@ -269,15 +352,32 @@ export function SortScreen() {
           <div key={feedback.n} className={styles.edge} style={{ '--fb': fbCategory.color } as CSSProperties} aria-hidden="true" />
         )}
 
-        {/* 狀態提示 */}
+        {/* 連拍比較 */}
+        {burstOpen && (
+          <BurstStrip
+            members={members}
+            photos={photos}
+            cursor={cursor}
+            assignments={assignments}
+            categories={categories}
+            thumbs={thumbs}
+            onPick={jumpTo}
+            onClose={() => setBurstGroup(null)}
+          />
+        )}
+
+        {/* 狀態提示：檔名 + 目前分類 */}
         <p className={`glass ${styles.status}`} aria-live="polite">
           <b>{current?.name}</b>
-          <span>{message}</span>
+          {currentCategory && (
+            <span className={styles.statusCategory}>
+              <i style={{ background: currentCategory.color }} />
+              {currentCategory.name}
+            </span>
+          )}
+          {allDone && <span>全部分好了</span>}
           {sortMode === 'unsorted' && unsortedCount > 0 && (
             <button type="button" className={styles.statusUndo} onClick={() => setSortMode('all')}>看全部</button>
-          )}
-          {history.length > 0 && (
-            <button type="button" className={styles.statusUndo} onClick={doUndo}>撤回</button>
           )}
         </p>
 
@@ -288,8 +388,8 @@ export function SortScreen() {
           canPrev={cursor > 0}
           canNext={cursor < photos.length - 1}
           onAssign={(id) => doAssign(id)}
-          onPrev={prev}
-          onNext={next}
+          onPrev={() => step(-1)}
+          onNext={() => step(1)}
           onZoom={() => setOverlay('zoom')}
           onHelp={() => setOverlay('help')}
         />
@@ -318,7 +418,7 @@ export function SortScreen() {
             <Button variant="primary" onClick={() => setOverlay(null)}>
               下一批 <Keycap code="Enter" label="⏎" />
             </Button>
-            <Button onClick={() => goTo('review')}>先檢查結果</Button>
+            <Button onClick={() => goTo('review')}>檢查結果</Button>
           </>
         }
       >
@@ -327,11 +427,7 @@ export function SortScreen() {
             <li key={c.id}><i style={{ background: c.color }} />{c.name}<b>{n}</b></li>
           ))}
         </ul>
-        <p className={styles.batchMore}>
-          {batchDone + 1 < starts.length
-            ? `還有 ${starts.length - batchDone - 1} 批，共 ${unsortedCount} 張沒分類。休息一下也可以，紀錄會自動保存。`
-            : '這是最後一批。'}
-        </p>
+        {batchDone + 1 < starts.length && <p className={styles.batchMore}>還有 {starts.length - batchDone - 1} 批</p>}
       </Dialog>
     </Ambient>
   )

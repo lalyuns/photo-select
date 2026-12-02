@@ -201,27 +201,23 @@ export function StartScreen() {
   return (
     <Ambient photo={demoUrl('IMG_2381.jpg')}>
       <main className={styles.page}>
-        <p className={styles.brand}>照片篩選器</p>
-        <h1 className={styles.hero}>一張接一張，整理不中斷。</h1>
-        <p className={styles.lead}>選一個資料夾，看一張、按一個鍵，照片就有了去處。</p>
+        <h1 className={styles.hero}>照片篩選器</h1>
 
         <div className={styles.cta}>
           <Button variant="primary" className={styles.pick} onClick={openFolder} disabled={scanning}>
             <Icon name="folder" />
             {scanning ? '掃描中…' : '選擇照片資料夾'}
           </Button>
-          <span className={styles.hint}>支援 JPEG、PNG</span>
         </div>
 
-        <p className={styles.privacy}>
+        <p className={styles.privacy} title="只讀取你選的資料夾；歸檔時另存複本，原檔不動">
           <Icon name="lock" size={15} />
-          <b>照片留在本機，免上傳。</b>
-          <span>只讀取你選的資料夾；歸檔時另存複本，原檔不動。</span>
+          <span>照片留在本機</span>
         </p>
 
         {installer.available && (
           <button type="button" className={styles.install} onClick={installer.install}>
-            安裝成 App：從 Dock 打開，不用開瀏覽器
+            安裝 App
           </button>
         )}
 
@@ -234,8 +230,8 @@ export function StartScreen() {
                   <span className={styles.recordText}>
                     <b>{r.label}</b>
                     <span>
-                      已分 {r.sortedCount} / {r.photoCount} 張
-                      {r.archivedCount > 0 && `・已歸檔 ${r.archivedCount} 張`}・{shortDate(r.updatedAt)}
+                      {r.sortedCount} / {r.photoCount}
+                      {r.archivedCount > 0 && `・已歸檔 ${r.archivedCount}`}・{shortDate(r.updatedAt)}
                     </span>
                   </span>
                   <Button variant="primary" size="md" onClick={() => openRecord(r)} disabled={scanning}>開啟</Button>
@@ -246,10 +242,8 @@ export function StartScreen() {
           </section>
         )}
 
-        <p className={styles.or}>或選擇示範相冊</p>
-
         <ul className={styles.albums}>
-          {cards.map(({ album, photoCount, skippedCount }) => (
+          {cards.filter((c) => c.photoCount > 0).map(({ album, photoCount }) => (
             <li key={album.id}>
               <button
                 type="button"
@@ -259,11 +253,7 @@ export function StartScreen() {
                 {album.cover && <img className={styles.cover} src={demoUrl(album.cover)} alt="" />}
                 <span className={styles.meta}>
                   <b>{album.label}</b>
-                  <span>
-                    {photoCount > 0
-                      ? `${photoCount} 張照片`
-                      : `${skippedCount} 個檔案，沒有支援的格式`}
-                  </span>
+                  <span>{photoCount} 張</span>
                 </span>
               </button>
             </li>
@@ -287,8 +277,7 @@ export function StartScreen() {
           </>
         }
       >
-        <p>讀取本機資料夾需要 Chrome 或 Edge。</p>
-        <p>可以先用示範照片試試看。</p>
+        <p>需要 Chrome 或 Edge。</p>
       </Dialog>
 
       {/* Figma「提示｜沒有支援格式」 */}
@@ -298,8 +287,7 @@ export function StartScreen() {
         onClose={() => setDialog(null)}
         actions={<Button variant="primary" onClick={() => setDialog(null)}>重新選擇</Button>}
       >
-        <p>目前支援 JPEG、PNG；請選其他相冊。</p>
-        {detail && <p>這裡有 {detail}，暫時無法整理。</p>}
+        <p>支援 JPEG、PNG{detail && `（略過 ${detail}）`}</p>
       </Dialog>
 
       <Dialog
@@ -314,23 +302,22 @@ export function StartScreen() {
       {/* 老師回饋 2：這個資料夾整理過，可以接著做或修改分類 */}
       <Dialog
         open={dialog === 'record'}
-        title="這個資料夾整理過"
+        title={found?.source.label}
         onClose={() => setDialog(null)}
         actions={
           <>
             {foundUnsorted > 0 && (
-              <Button variant="primary" onClick={() => openWithRecord('sort')}>接著整理未分類的 {foundUnsorted} 張</Button>
+              <Button variant="primary" onClick={() => openWithRecord('sort')}>繼續（{foundUnsorted}）</Button>
             )}
-            <Button variant={foundUnsorted > 0 ? 'secondary' : 'primary'} onClick={() => openWithRecord('review')}>檢查、修改分類</Button>
+            <Button variant={foundUnsorted > 0 ? 'secondary' : 'primary'} onClick={() => openWithRecord('review')}>修改分類</Button>
             <Button variant="ghost" onClick={restart}>重新開始</Button>
           </>
         }
       >
         <p>
-          「{found?.source.label}」{found?.photos.length} 張：已分類 {foundSorted} 張
-          {foundArchived > 0 && `，其中 ${foundArchived} 張已歸檔${found?.record.targetName ? `到「${found.record.targetName}」` : ''}`}。
+          已分類 {foundSorted} / {found?.photos.length}
+          {foundArchived > 0 && `・已歸檔 ${foundArchived}`}
         </p>
-        <p className={styles.muted}>上次整理：{found && shortDate(found.record.updatedAt)}。改了已歸檔照片的分類，再次歸檔時會把複本搬到新的分類資料夾。</p>
       </Dialog>
 
       <HelpDialog open={dialog === 'help'} onClose={() => setDialog(null)} />
