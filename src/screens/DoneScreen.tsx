@@ -12,7 +12,7 @@ export function DoneScreen() {
   const photos = useAppStore((s) => s.photos)
   const goTo = useAppStore((s) => s.goTo)
   const categories = useAppStore((s) => s.categories)
-  const backdrop = usePhotoUrl(source, photos[0]?.id)
+  const backdrop = usePhotoUrl(source, photos[0]?.id, { quick: true })
 
   // 照分類設定的順序排，不是照複製完成的先後
   const order = categories.map((c) => c.folderName)

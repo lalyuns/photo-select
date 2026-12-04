@@ -4,6 +4,7 @@
 //        時間相差 60 秒內（或沒有時間）而且畫面很像 → 也算同一組。
 import type { PhotoEntry, PhotoSource } from '../types/source'
 import { readExif } from './exif'
+import { thumbBlob } from './imageBlob'
 
 /** 相差幾毫秒內直接算連拍 */
 export const BURST_GAP = 2000
@@ -105,7 +106,8 @@ export async function detectBursts(
   onProgress?.(done, total)
   await pool([...toHash], async (i) => {
     try {
-      infos[i].hash = await dHash(infos[i].thumbnail ?? (await source.getFile(photos[i].id)))
+      // HEIC 沒有 JPEG 小縮圖，用內嵌預覽圖（背景解碼）
+      infos[i].hash = await dHash(infos[i].thumbnail ?? (await thumbBlob(await source.getFile(photos[i].id), 160, () => !!signal?.aborted)))
     } catch {
       // 讀不到就不比，當作不同組
     }

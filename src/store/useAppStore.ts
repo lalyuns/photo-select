@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { logEvent } from '../research/eventLog'
+import { isHeifName } from '../sources/fileNames'
 import type { ArchivedInfo, AppState, ArchiveSummary, Category, PhotoStatus, Screen, Settings } from '../types/model'
 import type { PhotoEntry, PhotoSource } from '../types/source'
 
@@ -157,7 +158,7 @@ export const useAppStore = create<AppState & AppActions>()(
       },
 
       loadPhotos: (source, photos, unsupported = {}, restore) => {
-        logEvent('session', { source: 'albumId' in source ? 'demo' : 'folder', photoCount: photos.length, unsupported })
+        logEvent('session', { source: 'albumId' in source ? 'demo' : 'folder', photoCount: photos.length, heif: photos.filter((p) => isHeifName(p.name)).length, unsupported })
         const restored = Object.keys(restore?.assignments ?? {}).length
         if (restored > 0) logEvent('resume', { restored })
         set({

@@ -1,10 +1,14 @@
 // 檔名相關的規則：Mock 和之後的真資料夾實作共用，確保兩邊行為一致。
 
-const SUPPORTED = new Set(['jpg', 'jpeg', 'png'])
-const HEIC = new Set(['heic', 'heif'])
+/** HEIC：iPhone；HIF：Sony、Fujifilm 相機。Chrome 不能直接顯示，要自己解碼（src/heic/） */
+const HEIF = new Set(['heic', 'heif', 'hif'])
+const SUPPORTED = new Set(['jpg', 'jpeg', 'png', ...HEIF])
 const RAW = new Set(['arw', 'cr2', 'cr3', 'nef', 'raf', 'dng', 'orf', 'rw2'])
 
-export type FileKind = 'supported' | 'heic' | 'raw' | 'other' | 'hidden'
+export type FileKind = 'supported' | 'raw' | 'other' | 'hidden'
+
+/** 是不是 HEIC／HIF */
+export const isHeifName = (name: string) => HEIF.has(extOf(name))
 
 /** 取得小寫副檔名：'IMG_1.JPG' → 'jpg' */
 export function extOf(name: string): string {
@@ -17,7 +21,6 @@ export function classifyFile(name: string): FileKind {
   if (name.startsWith('.')) return 'hidden'
   const ext = extOf(name)
   if (SUPPORTED.has(ext)) return 'supported'
-  if (HEIC.has(ext)) return 'heic'
   if (RAW.has(ext)) return 'raw'
   return 'other'
 }
@@ -37,7 +40,7 @@ export function summarizeNames(names: string[]): {
   for (const name of names) {
     const kind = classifyFile(name)
     if (kind === 'supported') supported.push(name)
-    else if (kind === 'heic' || kind === 'raw') unsupported[kind] = (unsupported[kind] ?? 0) + 1
+    else if (kind === 'raw') unsupported[kind] = (unsupported[kind] ?? 0) + 1
   }
   supported.sort(naturalCompare)
   return { supported, unsupported }

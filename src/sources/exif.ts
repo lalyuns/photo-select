@@ -1,5 +1,7 @@
-// 讀 JPEG 的 EXIF（計畫五）：拍攝時間、相機存在檔案裡的小縮圖。
+// 讀 EXIF（計畫五）：拍攝時間、相機存在檔案裡的小縮圖。
 // 只讀檔案開頭一小段，不解整張照片，三千張也很快。PNG 沒有 EXIF，兩個都回傳 undefined。
+// HEIC／HIF 的 Exif 放在另一個位置，用 heif.ts 找出來；它沒有 JPEG 小縮圖，只回傳時間。
+import { isHeifHeader, readHeifExif } from './heif'
 
 export interface ExifInfo {
   /** 拍攝時間（毫秒，只拿來比前後兩張差幾秒） */
@@ -12,6 +14,10 @@ const HEAD = 96 * 1024
 
 export async function readExif(file: File): Promise<ExifInfo> {
   let buf = new DataView(await file.slice(0, HEAD).arrayBuffer())
+  if (isHeifHeader(buf)) {
+    const tiff = await readHeifExif(file, buf).catch(() => null)
+    return tiff ? { time: parseTiff(tiff, 0, tiff.byteLength).time } : {}
+  }
   if (buf.byteLength < 4 || buf.getUint16(0) !== 0xffd8) return {} // 不是 JPEG
   let pos = 2
   while (pos + 4 <= buf.byteLength) {

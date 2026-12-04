@@ -22,7 +22,8 @@ function serviceWorker(): Plugin {
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const files = ['./', ...Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html'), ...publicFiles()]
+      // HEIC 解碼器（約 2 MB）不預先下載：第一次遇到 HEIC 才載入，之後一樣會存進快取、離線可用
+      const files = ['./', ...Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/heic/i.test(f)), ...publicFiles()]
       const source = readFileSync('pwa/sw.js', 'utf8')
         .replace('__VERSION__', Date.now().toString(36))
         .replace('__PRECACHE__', JSON.stringify(files))

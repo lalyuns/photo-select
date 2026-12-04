@@ -1,6 +1,7 @@
 // 縮圖快取：檢查畫面用。把原圖縮成小張的 JPEG，最多留 max 張，太舊的釋放。
 // 3000 張的資料夾，畫面上只會同時產生看得到的那幾十張縮圖。
 import type { PhotoSource } from '../types/source'
+import { thumbBlob } from './imageBlob'
 
 export interface ThumbnailCache {
   get(id: string): Promise<string>
@@ -34,8 +35,9 @@ export function createThumbnailCache(source: PhotoSource, { width = 500, max = 2
   async function make(id: string): Promise<string> {
     const startedIn = generation
     const file = await source.getFile(id)
-    // createImageBitmap 會在背景解碼並縮小，不會卡住畫面
-    const bitmap = await createImageBitmap(file, { resizeWidth: width, resizeQuality: 'medium' })
+    // HEIC 先用內嵌預覽圖（背景解碼）；createImageBitmap 會在背景縮小，不會卡住畫面
+    const image = await thumbBlob(file, width, () => startedIn !== generation)
+    const bitmap = await createImageBitmap(image, { resizeWidth: width, resizeQuality: 'medium' })
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
     bitmap.close()

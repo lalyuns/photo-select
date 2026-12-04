@@ -26,7 +26,7 @@ export function ReviewScreen() {
 
   const thumbs = useMemo(() => (source ? createThumbnailCache(source) : null), [source])
   useEffect(() => () => thumbs?.dispose(), [thumbs])
-  const backdrop = usePhotoUrl(source, photos[0]?.id)
+  const backdrop = usePhotoUrl(source, photos[0]?.id, { quick: true })
 
   const [filter, setFilter] = useState<string | null>(null)
   const [editing, setEditing] = useState<PhotoEntry | null>(null)

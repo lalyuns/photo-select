@@ -57,8 +57,7 @@ for (const [name, kind] of Object.entries(special)) {
   else if (kind === 'broken') await writeFile(join(phone, name), Buffer.from([0xff, 0xd8, 0x00, 0x01, 0x02]))
   else await writeFile(join(phone, name), '這不是照片')
 }
-// HEIC 與 RAW：只要副檔名對就好，內容不重要（H6：要被統計、跳過）
-for (let i = 1; i <= 12; i++) await writeFile(join(phone, `IMG_${pad(9000 + i)}.HEIC`), 'fake heic')
+// RAW：只要副檔名對就好，內容不重要（H6：要被統計、跳過）。HEIC 已支援，要測請放真的 iPhone 照片
 for (let i = 1; i <= 8; i++) await writeFile(join(phone, `DSC0${pad(i)}.ARW`), 'fake raw')
 // 子資料夾：目前只讀第一層，裡面的照片不該出現
 await copies(join(phone, '子資料夾'), 3, (i) => `IMG_SUB_${i + 1}.jpg`)
@@ -70,8 +69,8 @@ await copies(join(root, '相機B'), 20)
 await copies(join(root, 'H1-100張'), 100)
 
 console.log(`完成：${root}
-  手機/      ${count} 張 + 4 個特殊檔名 + 1 個壞檔 + 3 個該跳過的檔案 + HEIC 12 個 + RAW 8 個 + 子資料夾
+  手機/      ${count} 張 + 4 個特殊檔名 + 1 個壞檔 + 3 個該跳過的檔案 + RAW 8 個 + 子資料夾
   相機B/     20 張（檔名跟「手機」重複）
   H1-100張/  100 張
 
-用照片篩選器打開「手機」應該看到：${count + 5} 張可整理（含 1 張讀不到）、HEIC 12 個、RAW 8 個暫不支援。`)
+用照片篩選器打開「手機」應該看到：${count + 5} 張可整理（含 1 張讀不到）、RAW 8 個暫不支援。`)

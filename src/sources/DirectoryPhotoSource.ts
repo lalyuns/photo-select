@@ -26,7 +26,7 @@ export function createDirectoryPhotoSource(dir: FileSystemDirectoryHandle): Dire
         if (entry.kind !== 'file') continue // 子資料夾先不處理
         const kind = classifyFile(entry.name)
         if (kind === 'supported') supported.push(entry)
-        else if (kind === 'heic' || kind === 'raw') unsupported[kind] = (unsupported[kind] ?? 0) + 1
+        else if (kind === 'raw') unsupported[kind] = (unsupported[kind] ?? 0) + 1
       }
 
       // 讀檔案大小與修改時間（只讀資訊，不讀內容），分批並行

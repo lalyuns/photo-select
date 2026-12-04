@@ -15,7 +15,7 @@ export interface PhotoEntry {
 
 /** 掃描結果：可以整理的照片 + 被跳過的檔案統計 */
 export interface ScanResult {
-  /** 已排序、只含 JPEG / PNG */
+  /** 已排序：JPEG、PNG、HEIC／HIF */
   photos: PhotoEntry[]
   /** 不支援的格式與張數，例如 { heic: 412, raw: 800 } */
   unsupported: Record<string, number>

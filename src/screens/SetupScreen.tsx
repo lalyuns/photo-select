@@ -48,7 +48,7 @@ export function SetupScreen() {
 
   // 從整理畫面進來 = Figma「設定｜整理中修改」：按鈕變成「取消／儲存並繼續」
   const midSort = prevScreen === 'sort'
-  const backdrop = usePhotoUrl(source, photos[0]?.id)
+  const backdrop = usePhotoUrl(source, photos[0]?.id, { quick: true })
 
   const [rows, setRows] = useState<Row[]>(() => toRows(saved))
   const [capturingId, setCapturingId] = useState<string | null>(null)

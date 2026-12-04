@@ -287,7 +287,7 @@ export function StartScreen() {
         onClose={() => setDialog(null)}
         actions={<Button variant="primary" onClick={() => setDialog(null)}>重新選擇</Button>}
       >
-        <p>支援 JPEG、PNG{detail && `（略過 ${detail}）`}</p>
+        <p>支援 JPEG、PNG、HEIC{detail && `（略過 ${detail}）`}</p>
       </Dialog>
 
       <Dialog
