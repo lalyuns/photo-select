@@ -6,8 +6,12 @@ import type { HeicRequest, HeicResponse } from './heic.worker'
 
 export type HeicMode = HeicRequest['mode']
 
+/** 數字越小越先做：0 目前看的照片、1 縮圖、2 連拍分析 */
+export type Priority = 0 | 1 | 2
+
 interface Task {
   req: Omit<HeicRequest, 'id'>
+  priority: Priority
   /** 開始前再確認一次還要不要（例如使用者已經跳過這張） */
   cancelled?: () => boolean
   resolve(blob: Blob): void
@@ -85,11 +89,18 @@ function pump(lane: Lane) {
   }
 }
 
-/** 解碼一張 HEIC／HIF，回傳 JPEG */
-export function decodeHeic(file: Blob, mode: HeicMode, max: number, cancelled?: () => boolean): Promise<Blob> {
+/**
+ * 解碼一張 HEIC／HIF，回傳 JPEG。
+ * 排隊時依 priority 插隊：使用者正在看的照片不會被幾千張連拍分析卡住。
+ */
+export function decodeHeic(file: Blob, mode: HeicMode, max: number, cancelled?: () => boolean, priority: Priority = mode === 'thumb' ? 1 : 0): Promise<Blob> {
   const lane = mode === 'full' ? lanes.full : lanes.fast
   return new Promise((resolve, reject) => {
-    lane.queue.push({ req: { file, mode, max }, cancelled, resolve, reject })
+    const task: Task = { req: { file, mode, max }, priority, cancelled, resolve, reject }
+    // 插在第一個「比自己不重要」的工作前面（同等級照先來後到）
+    const at = lane.queue.findIndex((t) => t.priority > priority)
+    if (at < 0) lane.queue.push(task)
+    else lane.queue.splice(at, 0, task)
     pump(lane)
   })
 }

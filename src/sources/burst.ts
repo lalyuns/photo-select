@@ -107,7 +107,7 @@ export async function detectBursts(
   await pool([...toHash], async (i) => {
     try {
       // HEIC 沒有 JPEG 小縮圖，用內嵌預覽圖（背景解碼）
-      infos[i].hash = await dHash(infos[i].thumbnail ?? (await thumbBlob(await source.getFile(photos[i].id), 160, () => !!signal?.aborted)))
+      infos[i].hash = await dHash(infos[i].thumbnail ?? (await thumbBlob(await source.getFile(photos[i].id), 160, () => !!signal?.aborted, true)))
     } catch {
       // 讀不到就不比，當作不同組
     }
