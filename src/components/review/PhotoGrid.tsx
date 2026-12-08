@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useThumb } from '../../hooks/useThumb'
 import type { ThumbnailCache } from '../../sources/thumbnails'
 import type { Category, PhotoStatus } from '../../types/model'
 import type { PhotoEntry } from '../../types/source'
@@ -82,23 +83,7 @@ export function PhotoGrid({ photos, assignments, categories, thumbs, statusOf, o
 }
 
 function Thumb({ thumbs, id }: { thumbs: ThumbnailCache | null; id: string }) {
-  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null)
-  const [failed, setFailed] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!thumbs) return
-    let cancelled = false
-    thumbs.get(id).then(
-      (url) => !cancelled && setLoaded({ id, url }),
-      (e: Error) => !cancelled && e.message !== 'disposed' && setFailed(id),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [thumbs, id])
-
-  if (failed === id) return <span className={`${styles.thumb} ${styles.thumbBroken}`}>讀不到</span>
-  return loaded?.id === id
-    ? <img className={styles.thumb} src={loaded.url} alt="" />
-    : <span className={styles.thumb} />
+  const thumb = useThumb(thumbs, id)
+  if (thumb?.failed) return <span className={`${styles.thumb} ${styles.thumbBroken}`}>讀不到</span>
+  return thumb?.url ? <img className={styles.thumb} src={thumb.url} alt="" /> : <span className={styles.thumb} />
 }

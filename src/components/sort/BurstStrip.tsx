@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import type { ThumbnailCache } from '../../sources/thumbnails'
 import type { Category } from '../../types/model'
 import type { PhotoEntry } from '../../types/source'
+import { Thumb } from '../ui/Thumb'
 import styles from './BurstStrip.module.css'
 
 interface Props {
@@ -40,7 +41,7 @@ export function BurstStrip({ members, photos, cursor, assignments, categories, t
                 aria-current={i === cursor}
                 aria-label={`${photo.name}${color ? `：${categories.find((c) => c.id === assignments[photo.id])?.name}` : ''}`}
               >
-                <Thumb thumbs={thumbs} id={photo.id} />
+                <Thumb thumbs={thumbs} id={photo.id} blank={styles.blank} />
               </button>
             </li>
           )
@@ -49,16 +50,4 @@ export function BurstStrip({ members, photos, cursor, assignments, categories, t
       <button type="button" className={styles.close} onClick={onClose} aria-label="關閉連拍" title="Esc">×</button>
     </div>
   )
-}
-
-function Thumb({ thumbs, id }: { thumbs: ThumbnailCache | null; id: string }) {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    thumbs?.get(id).then((u) => alive && setUrl(u), () => {})
-    return () => {
-      alive = false
-    }
-  }, [thumbs, id])
-  return url ? <img src={url} alt="" draggable={false} /> : <span className={styles.blank} />
 }

@@ -3,14 +3,13 @@ import { createThumbnailCache, type ThumbnailCache } from '../../sources/thumbna
 import type { Category } from '../../types/model'
 import type { PhotoEntry, PhotoSource } from '../../types/source'
 import { Icon } from '../ui/Icon'
+import { Thumb } from '../ui/Thumb'
 import styles from './Overview.module.css'
 
 const OVERVIEW_SIZES = [120, 168, 220, 300]
 const GAP = 8
 const HEADER_H = 44
 const OVERSCAN = 400
-
-type Filter = 'all' | 'unsorted' | string
 
 interface Props {
   source: PhotoSource | null
@@ -36,7 +35,7 @@ export function Overview(props: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ width: 0, height: 0 })
   const [scrollTop, setScrollTop] = useState(0)
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState('all')
   const [picked, setSelected] = useState(cursor)
 
   const thumbs = useMemo<ThumbnailCache | null>(
@@ -87,21 +86,14 @@ export function Overview(props: Props) {
     let k = 0
     while (k < shown.length) {
       const batch = batched ? batchOf(shown[k]) : 0
+      const items: number[] = []
+      while (k < shown.length && (!batched || batchOf(shown[k]) === batch)) items.push(shown[k++])
       if (batched) {
         out.push({ kind: 'header', batch, top, height: HEADER_H })
         top += HEADER_H
       }
-      let row: number[] = []
-      while (k < shown.length && (!batched || batchOf(shown[k]) === batch)) {
-        row.push(shown[k++])
-        if (row.length === cols) {
-          out.push({ kind: 'photos', batch, items: row, top, height: rowH })
-          top += rowH
-          row = []
-        }
-      }
-      if (row.length) {
-        out.push({ kind: 'photos', batch, items: row, top, height: rowH })
+      for (let i = 0; i < items.length; i += cols) {
+        out.push({ kind: 'photos', batch, items: items.slice(i, i + cols), top, height: rowH })
         top += rowH
       }
       if (batched) top += 12
@@ -111,7 +103,7 @@ export function Overview(props: Props) {
 
   const selected = shown.includes(picked) ? picked : shown[0] ?? -1
 
-  const rowOf = (index: number) => rows.list.find((r) => r.kind === 'photos' && r.items.includes(index))
+  const rowOf = useCallback((index: number) => rows.list.find((r) => r.kind === 'photos' && r.items.includes(index)), [rows])
 
   const scrolledOnce = useRef(false)
   useLayoutEffect(() => {
@@ -123,7 +115,7 @@ export function Overview(props: Props) {
 
   useEffect(() => {
     function reveal(index: number) {
-      const row = rows.list.find((r) => r.kind === 'photos' && r.items.includes(index))
+      const row = rowOf(index)
       const el = scrollerRef.current
       if (!row || !el) return
       if (row.top < el.scrollTop + 8) el.scrollTop = row.top - (batched ? HEADER_H : 8)
@@ -152,7 +144,7 @@ export function Overview(props: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, onJump, rows, batched, shown, selected, cols])
+  }, [onClose, onJump, rowOf, batched, shown, selected, cols])
 
   const counts = useMemo(() => {
     const m: Record<string, number> = {}
@@ -163,6 +155,12 @@ export function Overview(props: Props) {
     return m
   }, [photos, assignments])
   const unsortedCount = photos.length - Object.values(counts).reduce((a, b) => a + b, 0)
+
+  const batchDone = useMemo(
+    () => batchStarts.map((start, b) => photos.slice(start, batchStarts[b + 1] ?? photos.length).filter((p) => assignments[p.id]).length),
+    [batchStarts, photos, assignments],
+  )
+  const batchSize = (b: number) => (batchStarts[b + 1] ?? photos.length) - batchStarts[b]
 
   function jumpToBatch(b: number) {
     const start = batchStarts[b]
@@ -199,22 +197,18 @@ export function Overview(props: Props) {
       <div className={styles.body}>
         {batched && (
           <nav className={styles.batches} aria-label="批次">
-            {batchStarts.map((start, b) => {
-              const end = batchStarts[b + 1] ?? photos.length
-              const done = photos.slice(start, end).filter((p) => assignments[p.id]).length
-              return (
-                <button
-                  key={b}
-                  type="button"
-                  className={`${styles.batch} ${b === topBatch ? styles.batchTop : ''} ${b === currentBatch ? styles.batchCurrent : ''}`}
-                  onClick={() => scrollToBatch(b)}
-                  title={`第 ${b + 1} 批：${done} / ${end - start}`}
-                >
-                  <span>{b + 1}</span>
-                  <i style={{ '--done': `${(done / (end - start)) * 100}%` } as CSSProperties} />
-                </button>
-              )
-            })}
+            {batchDone.map((done, b) => (
+              <button
+                key={b}
+                type="button"
+                className={`${styles.batch} ${b === topBatch ? styles.batchTop : ''} ${b === currentBatch ? styles.batchCurrent : ''}`}
+                onClick={() => scrollToBatch(b)}
+                title={`第 ${b + 1} 批：${done} / ${batchSize(b)}`}
+              >
+                <span>{b + 1}</span>
+                <i style={{ '--done': `${(done / batchSize(b)) * 100}%` } as CSSProperties} />
+              </button>
+            ))}
           </nav>
         )}
 
@@ -232,7 +226,7 @@ export function Overview(props: Props) {
                     onClick={() => jumpToBatch(row.batch)}
                   >
                     <b>第 {row.batch + 1} 批</b>
-                    <BatchCount photos={photos} assignments={assignments} start={batchStarts[row.batch]} end={batchStarts[row.batch + 1] ?? photos.length} />
+                    <span className={batchDone[row.batch] === batchSize(row.batch) ? styles.headerDone : undefined}>{batchDone[row.batch]} / {batchSize(row.batch)}</span>
                   </button>
                 ) : (
                   row.items.map((index, col) => {
@@ -265,7 +259,7 @@ export function Overview(props: Props) {
                         aria-label={`${photo.name}${category ? `：${category.name}` : '：未分類'}`}
                         aria-current={index === cursor}
                       >
-                        <Thumb thumbs={thumbs} id={photo.id} />
+                        <Thumb thumbs={thumbs} id={photo.id} blank={styles.blank} />
                         {bookmark === photo.id && <span className={styles.bookmark}><Icon name="bookmarkOn" size={14} /></span>}
                         {inGroup && (
                           <span className={`${styles.group} ${groupStart ? styles.groupStart : ''} ${groupEnd ? styles.groupEnd : ''}`} aria-hidden="true" />
@@ -290,22 +284,4 @@ function Chip({ active, onClick, label, count, color, hollow }: { active: boolea
       <span>{count}</span>
     </button>
   )
-}
-
-function BatchCount({ photos, assignments, start, end }: { photos: PhotoEntry[]; assignments: Record<string, string>; start: number; end: number }) {
-  let done = 0
-  for (let i = start; i < end; i++) if (assignments[photos[i].id]) done++
-  return <span className={done === end - start ? styles.headerDone : undefined}>{done} / {end - start}</span>
-}
-
-function Thumb({ thumbs, id }: { thumbs: ThumbnailCache | null; id: string }) {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    thumbs?.get(id).then((u) => alive && setUrl(u), () => {})
-    return () => {
-      alive = false
-    }
-  }, [thumbs, id])
-  return url ? <img src={url} alt="" draggable={false} /> : <span className={styles.blank} />
 }
