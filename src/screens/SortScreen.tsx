@@ -16,6 +16,7 @@ import { Icon } from '../components/ui/Icon'
 import { Keycap } from '../components/ui/Keycap'
 import { resolveKey } from '../config/keys'
 import { playAssign, playBatchDone, playUndo } from '../feedback/sound'
+import { useFullscreen } from '../hooks/useFullscreen'
 import { usePhotoWindow } from '../hooks/usePhotoWindow'
 import { logEvent } from '../research/eventLog'
 import { createThumbnailCache } from '../sources/thumbnails'
@@ -70,6 +71,7 @@ export function SortScreen() {
   const { url, error, loading } = usePhotoWindow(source, photos, cursor)
 
   const [overlay, setOverlay] = useState<Overlay>(null)
+  const fullscreen = useFullscreen()
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   /** 剛完成的是第幾批 */
   const [batchDone, setBatchDone] = useState(0)
@@ -187,10 +189,16 @@ export function SortScreen() {
         return
       }
       shiftAlone = false
-      if (overlayRef.current) return
+      // 放大檢視時照樣可以分類、切換；其他對話框開著時交給對話框
+      const zoomed = overlayRef.current === 'zoom'
+      if (overlayRef.current && !zoomed) return
       const action = resolveKey(e, useAppStore.getState().categories)
       if (!action) return
       e.preventDefault()
+      if (zoomed && (action.type === 'zoom' || action.type === 'close')) {
+        setOverlay(null)
+        return
+      }
       switch (action.type) {
         case 'assign': assignRef.current(action.categoryId, action.group); break
         case 'undo': undoRef.current(); break
@@ -349,6 +357,18 @@ export function SortScreen() {
           >
             <Icon name={isBookmarked ? 'bookmarkOn' : 'bookmark'} />
           </button>
+          {fullscreen.supported && (
+            <button
+              type="button"
+              className={styles.tool}
+              onClick={fullscreen.toggle}
+              aria-pressed={fullscreen.on}
+              aria-label={fullscreen.on ? '離開全螢幕' : '全螢幕'}
+              title={fullscreen.on ? '離開全螢幕（Esc）' : '全螢幕'}
+            >
+              <Icon name={fullscreen.on ? 'shrink' : 'expand'} />
+            </button>
+          )}
           <button type="button" className={styles.tool} onClick={() => setOverlay('help')} aria-label="說明" title="說明">?</button>
           <Button variant="primary" size="sm" onClick={() => goTo('review')}>檢查結果</Button>
         </div>
@@ -370,12 +390,12 @@ export function SortScreen() {
           )}
 
           {/* 計畫一：分類後中間出現「→ 分類」 */}
-          {feedback && fbCategory && (
+          {feedback && fbCategory && overlay !== 'zoom' && (
             <span key={feedback.n} className={styles.toast} style={{ '--fb': fbCategory.color } as CSSProperties} aria-hidden="true">
               → {fbCategory.name}{feedback.count > 1 ? ` ×${feedback.count}` : ''}
             </span>
           )}
-          {notice && (
+          {notice && overlay !== 'zoom' && (
             <span key={notice.n} className={`${styles.toast} ${styles.notice}`} aria-hidden="true">{notice.text}</span>
           )}
         </figure>
@@ -428,16 +448,23 @@ export function SortScreen() {
         />
       </div>
 
-      {/* Figma「放大｜照片」：空白鍵或 Esc 關閉 */}
-      <Dialog
-        open={overlay === 'zoom'}
-        label={`放大：${current?.name ?? ''}`}
-        size="wide"
-        onClose={() => setOverlay(null)}
-        actions={<Button size="lg" onClick={() => setOverlay(null)}>關閉 · Esc</Button>}
-      >
-        {url && <img className={styles.zoomed} src={url} alt={current?.name} />}
-      </Dialog>
+      {/* 放大：黑底、照片撐滿畫面（像看相片的全螢幕）。空白鍵、Esc 或點一下關閉；分類鍵、← → 照常可用 */}
+      {overlay === 'zoom' && (
+        <div className={styles.viewer} role="dialog" aria-modal="true" aria-label={`放大：${current?.name ?? ''}`} onClick={() => setOverlay(null)}>
+          {url && <img src={url} alt={current?.name} draggable={false} />}
+          <p className={styles.viewerInfo}>
+            {currentCategory && <i style={{ background: currentCategory.color }} />}
+            {current?.name}
+            {photos.length > 1 && <span>{cursor + 1} / {photos.length}</span>}
+          </p>
+          {feedback && fbCategory && (
+            <span key={feedback.n} className={styles.toast} style={{ '--fb': fbCategory.color } as CSSProperties} aria-hidden="true">
+              → {fbCategory.name}{feedback.count > 1 ? ` ×${feedback.count}` : ''}
+            </span>
+          )}
+          {notice && <span key={notice.n} className={`${styles.toast} ${styles.notice}`} aria-hidden="true">{notice.text}</span>}
+        </div>
+      )}
 
       <HelpDialog open={overlay === 'help'} onClose={() => setOverlay(null)} />
 

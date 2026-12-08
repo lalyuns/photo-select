@@ -26,7 +26,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose(): void }
         <div><dt><Keycap code="ShiftLeft" label="⇧" /> ＋ 分類鍵</dt><dd>整組一起分</dd></div>
         <div><dt><Keycap code="ArrowLeft" /> <Keycap code="ArrowRight" /></dt><dd>切換照片</dd></div>
         <div><dt><Keycap code="KeyZ" /> 或 <Keycap code="KeyZ" label="⌘Z" /></dt><dd>撤回上一筆</dd></div>
-        <div><dt><Keycap code="Space" /></dt><dd>放大照片</dd></div>
+        <div><dt><Keycap code="Space" /></dt><dd>放大（黑底；放大時也能分類）</dd></div>
         <div><dt><Keycap code="KeyB" /></dt><dd>書籤：下次從這張開始</dd></div>
         <div><dt><Keycap code="Slash" /></dt><dd>打開這個說明</dd></div>
       </dl>

@@ -1,5 +1,5 @@
 // 小圖示：用 currentColor，跟著文字顏色變。
-type IconName = 'folder' | 'lock' | 'back' | 'undo' | 'sliders' | 'sound' | 'mute' | 'stack' | 'bookmark' | 'bookmarkOn'
+type IconName = 'folder' | 'lock' | 'back' | 'undo' | 'sliders' | 'sound' | 'mute' | 'stack' | 'bookmark' | 'bookmarkOn' | 'expand' | 'shrink'
 
 interface Props {
   name: IconName
@@ -16,6 +16,8 @@ const PATHS: Record<IconName, string> = {
   mute: 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5',
   bookmark: 'M7 4.5h10a.5.5 0 0 1 .5.5v15l-5.5-3.8L6.5 20V5a.5.5 0 0 1 .5-.5z',
   bookmarkOn: 'M7 4.5h10a.5.5 0 0 1 .5.5v15l-5.5-3.8L6.5 20V5a.5.5 0 0 1 .5-.5z', // 實心
+  expand: 'M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15',
+  shrink: 'M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5',
   stack: 'M7 4.5h12a1 1 0 0 1 1 1v10M4.5 8.5h11a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z',
 }
 
