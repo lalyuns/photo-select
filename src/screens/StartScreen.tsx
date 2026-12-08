@@ -15,10 +15,11 @@ import {
   type FolderRecord, type RecordSummary,
 } from '../sources/records'
 import { useAppStore } from '../store/useAppStore'
+import type { ArchivedInfo } from '../types/model'
 import type { PhotoEntry, PhotoSource } from '../types/source'
 import styles from './StartScreen.module.css'
 
-type OpenDialog = 'local' | 'unsupported' | 'error' | 'help' | 'record' | null
+type OpenDialog = 'local' | 'help' | 'record' | null
 
 interface Found {
   source: PhotoSource
@@ -26,18 +27,20 @@ interface Found {
   unsupported: Record<string, number>
   record: FolderRecord
   assignments: Record<string, string>
-  archived: Record<string, import('../types/model').ArchivedInfo>
+  archived: Record<string, ArchivedInfo>
   bookmark: string | null
 }
 
 const SHOW_RECORDS = 4
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const shortDate = (t: number) =>
   new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export function StartScreen() {
   const [dialog, setDialog] = useState<OpenDialog>(null)
-  const [detail, setDetail] = useState('')
+  const [problem, setProblem] = useState<{ title: string; text: string } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [records, setRecords] = useState<RecordSummary[]>([])
   const [found, setFound] = useState<Found | null>(null)
@@ -52,9 +55,8 @@ export function StartScreen() {
     try {
       const { photos, unsupported } = await source.scan()
       if (photos.length === 0) {
-        setDetail(formatUnsupported(unsupported))
-        setDialog('unsupported')
-        return
+        const skipped = formatUnsupported(unsupported)
+        return setProblem({ title: '沒有支援的照片', text: `支援 JPEG、PNG、HEIC${skipped && `（略過 ${skipped}）`}` })
       }
       const match = await findRecord(source, photos)
       if (match) {
@@ -65,18 +67,17 @@ export function StartScreen() {
           return
         }
       }
-      if (fromRecord) {
-        setDetail(`「${source.label}」裡找不到紀錄中的照片，可能選錯資料夾了（紀錄是「${fromRecord.label}」）。`)
-        setDialog('error')
-        return
-      }
+      if (fromRecord) return fail(`「${source.label}」裡找不到紀錄中的照片，可能選錯資料夾了（紀錄是「${fromRecord.label}」）。`)
       startFresh(source, photos, unsupported)
     } catch (e) {
-      setDetail(e instanceof Error ? e.message : String(e))
-      setDialog('error')
+      fail(errorText(e))
     } finally {
       setScanning(false)
     }
+  }
+
+  function fail(text: string) {
+    setProblem({ title: '無法讀取這個資料夾', text })
   }
 
   function startFresh(source: PhotoSource, photos: PhotoEntry[], unsupported: Record<string, number>) {
@@ -103,8 +104,7 @@ export function StartScreen() {
 
   async function restart() {
     if (!found) return
-    await deleteRecord(found.record.id)
-    setRecords((list) => list.filter((r) => r.id !== found.record.id))
+    await removeRecord(found.record.id)
     setDialog(null)
     startFresh(found.source, found.photos, found.unsupported)
   }
@@ -117,15 +117,9 @@ export function StartScreen() {
   async function openRecord(summary: RecordSummary) {
     if (summary.kind === 'demo') {
       const album = DEMO_ALBUMS.find((a) => a.id === summary.albumId)
-      if (album) return load(createMockPhotoSource(album), summary)
-      setDetail('找不到這個示範相冊。')
-      setDialog('error')
-      return
+      return album ? load(createMockPhotoSource(album), summary) : fail('找不到這個示範相冊。')
     }
-    if (!supportsFolderAccess()) {
-      setDialog('local')
-      return
-    }
+    if (!supportsFolderAccess()) return setDialog('local')
     try {
       const record = await getRecord(summary.id)
       if (record?.handle && (await ensurePermission(record.handle, 'read'))) {
@@ -134,27 +128,19 @@ export function StartScreen() {
       const dir = await pickDirectory('source')
       if (dir) await load(createDirectoryPhotoSource(dir), summary)
     } catch (e) {
-      setDetail(e instanceof Error ? e.message : String(e))
-      setDialog('error')
+      fail(errorText(e))
     }
   }
 
-  async function openAlbum(album: DemoAlbum) {
-    await load(createMockPhotoSource(album))
-  }
+  const openAlbum = (album: DemoAlbum) => load(createMockPhotoSource(album))
 
   async function openFolder() {
-    if (!supportsFolderAccess()) {
-      setDialog('local')
-      return
-    }
+    if (!supportsFolderAccess()) return setDialog('local')
     try {
       const dir = await pickDirectory('source')
-      if (!dir) return
-      await load(createDirectoryPhotoSource(dir))
+      if (dir) await load(createDirectoryPhotoSource(dir))
     } catch (e) {
-      setDetail(e instanceof Error ? e.message : String(e))
-      setDialog('error')
+      fail(errorText(e))
     }
   }
 
@@ -180,11 +166,7 @@ export function StartScreen() {
           <span>照片留在本機</span>
         </p>
 
-        {installer.available && (
-          <button type="button" className={styles.install} onClick={installer.install}>
-            安裝 App
-          </button>
-        )}
+        {installer.available && <button type="button" className={styles.install} onClick={installer.install}>安裝 App</button>}
 
         {records.length > 0 && (
           <section className={`glass ${styles.records}`} aria-labelledby="records-title">
@@ -210,11 +192,7 @@ export function StartScreen() {
         <ul className={styles.albums}>
           {DEMO_ALBUMS.map((album) => (
             <li key={album.id}>
-              <button
-                type="button"
-                className={`glass ${styles.album}`}
-                onClick={() => openAlbum(album)}
-              >
+              <button type="button" className={`glass ${styles.album}`} onClick={() => openAlbum(album)}>
                 <img className={styles.cover} src={demoUrl(album.cover)} alt="" />
                 <span className={styles.meta}>
                   <b>{album.label}</b>
@@ -225,9 +203,7 @@ export function StartScreen() {
           ))}
         </ul>
 
-        <button type="button" className={styles.help} onClick={() => setDialog('help')}>
-          說明
-        </button>
+        <button type="button" className={styles.help} onClick={() => setDialog('help')}>說明</button>
       </main>
 
       <Dialog
@@ -245,21 +221,12 @@ export function StartScreen() {
       </Dialog>
 
       <Dialog
-        open={dialog === 'unsupported'}
-        title="沒有支援的照片"
-        onClose={() => setDialog(null)}
-        actions={<Button variant="primary" onClick={() => setDialog(null)}>重新選擇</Button>}
+        open={problem !== null}
+        title={problem?.title}
+        onClose={() => setProblem(null)}
+        actions={<Button variant="primary" onClick={() => setProblem(null)}>重新選擇</Button>}
       >
-        <p>支援 JPEG、PNG、HEIC{detail && `（略過 ${detail}）`}</p>
-      </Dialog>
-
-      <Dialog
-        open={dialog === 'error'}
-        title="無法讀取這個資料夾"
-        onClose={() => setDialog(null)}
-        actions={<Button variant="primary" onClick={() => setDialog(null)}>重新選擇</Button>}
-      >
-        <p>{detail}</p>
+        <p>{problem?.text}</p>
       </Dialog>
 
       <Dialog
