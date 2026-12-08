@@ -1,12 +1,8 @@
-// 歸檔流程（Figma「確認｜歸檔方式」之後）：選儲存位置 → 檢查位置 → 複製 → 結果。
-// 再次歸檔是「同步」：放對位置的跳過，改了分類的從舊資料夾搬到新資料夾。
-// 瀏覽器不支援寫檔時，改用示範模式（MockArchiveTarget），流程一樣但不寫檔。
 import { useRef, useState } from 'react'
 import { planArchive, runArchive, type ArchiveJob, type ArchiveProgress, type ArchiveResult } from '../sources/archive'
 import { createDirectoryArchiveTarget } from '../sources/DirectoryArchiveTarget'
 import { isSameOrInside, pickDirectory, supportsFolderAccess } from '../sources/fsAccess'
 import { createMockArchiveTarget } from '../sources/MockArchiveTarget'
-import { logEvent } from '../research/eventLog'
 import { useAppStore } from '../store/useAppStore'
 import type { ArchivedInfo, ArchiveSummary } from '../types/model'
 import type { ArchiveTarget } from '../types/source'
@@ -19,7 +15,6 @@ interface Pending {
   simulated: boolean
 }
 
-/** 示範模式整個分頁共用一個假的儲存位置，再次歸檔時才能「搬移」 */
 let demoTarget: ArchiveTarget | null = null
 
 export function useArchiveFlow() {
@@ -31,7 +26,6 @@ export function useArchiveFlow() {
   const failedJobs = useRef<ArchiveJob[]>([])
   const abort = useRef<AbortController | null>(null)
 
-  /** 「確認」按下去之後：選儲存位置（一定要在點擊當下呼叫） */
   async function chooseTarget() {
     const { source } = useAppStore.getState()
     if (!source) return
@@ -42,26 +36,22 @@ export function useArchiveFlow() {
     }
     try {
       const dir = await pickDirectory('archive')
-      logEvent('picker', { purpose: 'archive', result: dir ? 'granted' : 'cancelled' })
       if (!dir) {
-        setPhase('idle') // 使用者按了取消
+        setPhase('idle')
         return
       }
       pending.current = { target: createDirectoryArchiveTarget(dir), targetName: dir.name, simulated: false }
-      // 企劃 D4：存在照片資料夾裡面的話，下次掃描會把複本也讀進來
       if ('handle' in source && (await isSameOrInside(source.handle as FileSystemDirectoryHandle, dir))) {
         setPhase('inside')
         return
       }
       return run()
     } catch (e) {
-      logEvent('picker', { purpose: 'archive', result: 'error' })
       setError(e instanceof Error ? e.message : String(e))
       setPhase('error')
     }
   }
 
-  /** 開始複製；retry = 只重做上一次失敗的那幾張 */
   async function run(retry = false) {
     const target = pending.current
     const { source, photos, assignments, categories, archived, setArchiveResult, markArchived, goTo } = useAppStore.getState()
@@ -81,7 +71,6 @@ export function useArchiveFlow() {
       onProgress: setProgress,
     })
 
-    // 記下每張複本放在哪裡：之後改分類時才知道要從哪裡搬
     const at = Date.now()
     const entries: Record<string, ArchivedInfo> = {}
     for (const { job, savedAs } of result.copied) {
@@ -99,7 +88,6 @@ export function useArchiveFlow() {
     })
     setSummary(next)
     setArchiveResult(next)
-    logEvent('archive', { copied: next.copied, moved: next.moved, unchanged: next.unchanged, failed: next.failed.length, simulated: next.simulated, stopped: next.stopped })
     if (result.failed.length > 0) setPhase('failed')
     else {
       setPhase('idle')
@@ -121,7 +109,6 @@ export function useArchiveFlow() {
   }
 }
 
-/** 把這一次的結果整理成完成畫面要的摘要；重試時跟上一次的加在一起 */
 function merge(
   previous: ArchiveSummary | null,
   result: ArchiveResult,

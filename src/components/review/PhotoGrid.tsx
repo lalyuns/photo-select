@@ -1,25 +1,21 @@
-// 檢查畫面的照片格（Figma 11「照片列」「結果照片」）。
-// 只畫「看得到的那幾列」，往下捲才畫下一批，3000 張也不會卡。
 import { useEffect, useRef, useState } from 'react'
 import type { ThumbnailCache } from '../../sources/thumbnails'
 import type { Category, PhotoStatus } from '../../types/model'
 import type { PhotoEntry } from '../../types/source'
 import styles from './Review.module.css'
 
-// Figma：卡片 270 × 199，左右間距 16，上下間距 18
 const CARD_MIN_W = 250
 const CARD_H = 199
 const GAP_X = 16
 const GAP_Y = 18
 const ROW_H = CARD_H + GAP_Y
-const OVERSCAN = 2 // 上下多畫兩列，捲動時不會看到空白
+const OVERSCAN = 2
 
 interface Props {
   photos: PhotoEntry[]
   assignments: Record<string, string>
   categories: Category[]
   thumbs: ThumbnailCache | null
-  /** 照片狀態：已歸檔、改了分類待同步… */
   statusOf(id: string): PhotoStatus
   onOpen(photo: PhotoEntry): void
 }

@@ -1,47 +1,32 @@
-// 把事件紀錄整理成每一輪（載入一批照片 = 一輪）的指標，對應企劃書 H1～H7。
 import type { LogEvent } from './eventLog'
 
 export interface SessionSummary {
-  /** 第幾輪 */
   index: number
   startedAt: string
-  /** folder：真的資料夾；demo：示範相冊 */
   source: string
   photoCount: number
-  /** H6：跳過的格式 */
   unsupported: Record<string, number>
-  /** H2：從進入設定到開始整理花了幾秒 */
   setupSeconds: number | null
   setupKeyConflicts: number
   customCategoryCount: number
-  /** 接續過幾次（中途關掉又打開） */
   resumed: number
-  /** H1：實際在分類的時間。兩次分類間隔超過 60 秒（休息、離開）只算 60 秒 */
   sortSeconds: number | null
   assigned: number
   secondsPerPhoto: number | null
   undo: number
   reassign: number
   zoom: number
-  /** H2：查看說明的次數，以及前半段／後半段各幾次（後半段應該變少） */
   helpOpens: number
   helpOpensFirstHalf: number
   helpOpensSecondHalf: number
-  /** 每個分類按了幾次 */
   categoryUses: Record<string, number>
-  /** H7：已經有自訂分類時，還按「保留」幾次 */
   keepUsesWithCustom: number
-  /** H5：選資料夾的結果 */
   pickers: { purpose: string; result: string }[]
   archive: { copied: number; moved: number; failed: number; simulated: boolean; stopped: boolean } | null
-  /** 計畫五：整組連拍一起分了幾次、共幾張 */
   groupAssigns: number
   groupPhotos: number
-  /** 計畫二：完成幾批 */
   batchesDone: number
-  /** 計畫三：歸檔前把未分類一次歸入某類的張數 */
   bulkUnsorted: number
-  /** 觀察者手動記錄：H3 想搬移、H4 想放兩類、H5 猶豫授權 */
   notes: Record<string, number>
 }
 
@@ -94,7 +79,6 @@ function finish({ summary, assignTimes, helpTimes }: Working): SessionSummary {
     for (let i = 1; i < assignTimes.length; i++) active += Math.min(assignTimes[i] - assignTimes[i - 1], MAX_GAP)
     summary.sortSeconds = seconds(active)
     summary.secondsPerPhoto = seconds(active / (assignTimes.length - 1))
-    // 以分類次數的一半為界，分前後半段（H2：查看說明的次數應該逐漸減少）
     const mid = assignTimes[Math.floor(assignTimes.length / 2)]
     summary.helpOpensFirstHalf = helpTimes.filter((t) => t < mid).length
     summary.helpOpensSecondHalf = helpTimes.filter((t) => t >= mid).length
@@ -104,7 +88,7 @@ function finish({ summary, assignTimes, helpTimes }: Working): SessionSummary {
   return summary
 }
 
-export function summarize(events: readonly LogEvent[]): SessionSummary[] {
+function summarize(events: readonly LogEvent[]): SessionSummary[] {
   const sessions: Working[] = []
   let current: Working | null = null
   let pendingPickers: { purpose: string; result: string }[] = []
@@ -117,7 +101,6 @@ export function summarize(events: readonly LogEvent[]): SessionSummary[] {
       sessions.push(current)
       continue
     }
-    // 接續上次：剛剛開的這一輪其實是上一輪的延續，併回去
     if (e.type === 'resume' && current && sessions.length > 1) {
       const previous = sessions[sessions.length - 2]
       previous.summary.pickers.push(...current.summary.pickers)
@@ -126,7 +109,6 @@ export function summarize(events: readonly LogEvent[]): SessionSummary[] {
       current = previous
       continue
     }
-    // 選照片資料夾發生在載入照片之前，先暫存
     if (e.type === 'picker') {
       const entry = { purpose: String(e.purpose), result: String(e.result) }
       if (current && e.purpose === 'archive') current.summary.pickers.push(entry)
@@ -184,7 +166,6 @@ export function summarize(events: readonly LogEvent[]): SessionSummary[] {
   return sessions.map((w, i) => ({ ...finish(w), index: i + 1 }))
 }
 
-/** 匯出用：事件原始資料 + 每輪摘要 */
 export function buildExport(events: readonly LogEvent[], participant: string) {
   return {
     app: 'photo-select',

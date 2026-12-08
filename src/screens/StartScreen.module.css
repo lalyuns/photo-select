@@ -1,4 +1,3 @@
-/* 數值照 Figma 01「內容」：元素之間的間距 24 / 12 / 30 / 14 / 40 / 14 / 28 */
 .page {
   min-height: 100vh;
   display: flex;
@@ -9,7 +8,6 @@
   text-align: center;
 }
 
-
 .hero {
   margin: 0 0 36px;
   font-family: 'Title WenKai', var(--font-sans, sans-serif);
@@ -19,7 +17,6 @@
   line-height: 1.2;
   color: var(--ink-strong);
 }
-
 
 .cta {
   display: flex;
@@ -41,7 +38,6 @@
   font-size: var(--text-sm);
   color: var(--ink-muted);
 }
-
 
 .albums {
   display: flex;
@@ -67,8 +63,6 @@
 }
 .album:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08); }
 .album:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.textOnly { justify-content: center; }
-
 .cover {
   display: block;
   width: 100%;
@@ -94,7 +88,6 @@
 }
 .help:hover { color: var(--ink-strong); }
 
-/* 整理紀錄（老師回饋 2）：之前整理過的資料夾，可以再開來改 */
 .records {
   width: min(560px, 100%);
   margin: -16px 0 32px;
@@ -137,7 +130,6 @@
 }
 .recordDelete:hover { background: var(--fill-button); color: var(--ink-strong); }
 
-/* 安裝成 App（老師回饋 1） */
 .install {
   margin: -28px 0 36px;
   padding: 4px 10px;
@@ -152,4 +144,3 @@
 }
 .install:hover { color: var(--ink-strong); }
 
-.muted { color: var(--ink-muted); font-size: var(--text-sm); }

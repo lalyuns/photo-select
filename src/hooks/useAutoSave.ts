@@ -1,5 +1,3 @@
-// 分類或歸檔一有變動，就（稍微延遲後）把整理紀錄存進 IndexedDB。
-// 歸檔完也不清掉：下次打開同一個資料夾，可以看到哪些已歸檔、再改分類。
 import { useEffect } from 'react'
 import { buildRecord, saveRecord } from '../sources/records'
 import { useAppStore } from '../store/useAppStore'
@@ -19,11 +17,10 @@ export function useAutoSave() {
 
     const unsubscribe = useAppStore.subscribe((state, prev) => {
       if (state.assignments === prev.assignments && state.cursor === prev.cursor && state.archived === prev.archived && state.bookmark === prev.bookmark) return
-      if (state.source !== prev.source) return // 剛載入新資料夾，不用存
+      if (state.source !== prev.source) return
       clearTimeout(timer)
       timer = setTimeout(save, DELAY)
     })
-    // 關掉分頁前把還沒存的存起來
     const flush = () => {
       if (timer) {
         clearTimeout(timer)

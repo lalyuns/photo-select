@@ -1,5 +1,3 @@
-// 畫面 D：檢查結果（Figma 11、12、修改分類｜照片、確認｜歸檔方式）
-// 最後看一眼每張照片分到哪裡，可以點照片改分類，確認後歸檔。
 import { useEffect, useMemo, useState } from 'react'
 import { Ambient } from '../components/Ambient'
 import { PhotoGrid } from '../components/review/PhotoGrid'
@@ -32,7 +30,6 @@ export function ReviewScreen() {
   const [editing, setEditing] = useState<PhotoEntry | null>(null)
   const archive = useArchiveFlow()
 
-  // 每個分類有幾張
   const counts = new Map<string, number>()
   for (const p of photos) {
     const key = assignments[p.id] ?? UNSORTED
@@ -44,11 +41,9 @@ export function ReviewScreen() {
   const maybe = categories.find((c) => c.id === 'maybe')
   const changed = photos.filter((p) => statusOf(p.id, assignments, archived, categories) === 'changed').length
 
-  // 再次歸檔：假設存到上次的位置，會做哪些事
   const lastTarget = lastTargetName(archived)
   const preview = planArchive(photos, assignments, categories, archived, lastTarget)
 
-  /** 計畫三：逐張處理還沒分類的照片（整理畫面只停在未分類的） */
   function sortUnsorted() {
     setSortMode('unsorted')
     goTo('sort')
@@ -66,7 +61,6 @@ export function ReviewScreen() {
             <Button size="lg" className={styles.wideButton} onClick={() => goTo('sort')}>繼續整理</Button>
           </header>
 
-          {/* 依分類篩選（Figma 沒有；照片多的時候才找得到想看的） */}
           <nav className={styles.filters} aria-label="依分類篩選">
             <button type="button" aria-pressed={filter === null} onClick={() => setFilter(null)}>
               全部 <b>{photos.length}</b>
@@ -85,7 +79,6 @@ export function ReviewScreen() {
             )}
           </nav>
 
-          {/* 計畫三：還沒分類的照片，可以逐張處理或先挑出來看 */}
           {unsorted > 0 && (
             <div className={styles.notice} role="status">
               <span><b>{unsorted}</b> 張未分類</span>
@@ -131,7 +124,6 @@ export function ReviewScreen() {
         onClose={() => setEditing(null)}
       />
 
-      {/* Figma「確認｜歸檔方式」；再次歸檔時列出會新增、搬移、跳過幾張 */}
       <Dialog
         open={archive.phase === 'confirm'}
         title={lastTarget ? '同步歸檔' : '確認歸檔'}

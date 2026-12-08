@@ -1,5 +1,3 @@
-// 很小的 IndexedDB 包裝：存「整理到一半的進度」。
-// 用 IndexedDB 而不是 localStorage，因為它能存資料夾的 handle，下次打開可以直接接續。
 const DB_NAME = 'photo-select'
 const STORE = 'kv'
 

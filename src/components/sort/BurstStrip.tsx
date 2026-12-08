@@ -1,5 +1,3 @@
-// 連拍比較（計畫五）：按 Shift 打開，列出整組小圖。
-// 點小圖或按 ← → 切換、看大圖，每張可以分到不同類；小圖外框是目前的分類色。
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ThumbnailCache } from '../../sources/thumbnails'
 import type { Category } from '../../types/model'
@@ -7,7 +5,6 @@ import type { PhotoEntry } from '../../types/source'
 import styles from './BurstStrip.module.css'
 
 interface Props {
-  /** 這組連拍在 photos 裡的位置 */
   members: number[]
   photos: PhotoEntry[]
   cursor: number
@@ -22,7 +19,6 @@ export function BurstStrip({ members, photos, cursor, assignments, categories, t
   const colorOf = new Map(categories.map((c) => [c.id, c.color]))
   const currentRef = useRef<HTMLButtonElement>(null)
 
-  // 組很大時，讓目前這張保持在看得到的位置
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
   }, [cursor])

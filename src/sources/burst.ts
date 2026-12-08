@@ -1,19 +1,11 @@
-// AI 連拍分組（計畫五，階段一＋二）：不用下載模型，全部在本機算。
-// 階段一：EXIF 拍攝時間，前後兩張相差 2 秒內 → 同一組連拍。
-// 階段二：畫面相似度（dHash：把照片縮成 9×8 灰階，比相鄰像素的明暗），
-//        時間相差 60 秒內（或沒有時間）而且畫面很像 → 也算同一組。
 import type { PhotoEntry, PhotoSource } from '../types/source'
 import { readExif } from './exif'
 import { thumbBlob } from './imageBlob'
 
-/** 相差幾毫秒內直接算連拍 */
-export const BURST_GAP = 2000
-/** 相差幾毫秒內才比畫面 */
-export const SIMILAR_GAP = 60_000
-/** 64 個位元裡最多幾個不同算「很像」 */
-export const HASH_THRESHOLD = 10
+const BURST_GAP = 2000
+const SIMILAR_GAP = 60_000
+const HASH_THRESHOLD = 10
 
-/** 同時處理幾張；解整張照片很吃 CPU，留一些給正在看的照片 */
 const CONCURRENCY = 3
 
 interface Info {
@@ -22,8 +14,7 @@ interface Info {
   thumbnail?: Blob
 }
 
-/** 9×8 灰階 → 64 位元的 dHash */
-export async function dHash(image: Blob): Promise<bigint> {
+async function dHash(image: Blob): Promise<bigint> {
   const bitmap = await createImageBitmap(image, { resizeWidth: 36, resizeHeight: 32, resizeQuality: 'medium' })
   const canvas = new OffscreenCanvas(9, 8)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -41,7 +32,7 @@ export async function dHash(image: Blob): Promise<bigint> {
   return hash
 }
 
-export function hamming(a: bigint, b: bigint): number {
+function hamming(a: bigint, b: bigint): number {
   let x = a ^ b
   let n = 0
   while (x) {
@@ -51,17 +42,12 @@ export function hamming(a: bigint, b: bigint): number {
   return n
 }
 
-/** 相鄰兩張要不要比畫面：時間差在 2～60 秒之間，或不知道時間 */
 function needsHash(a: Info, b: Info): boolean {
   if (a.time === undefined || b.time === undefined) return true
   const gap = Math.abs(b.time - a.time)
   return gap > BURST_GAP && gap <= SIMILAR_GAP
 }
 
-/**
- * 分析一批照片，回傳每張的組號（相鄰、同組的組號一樣）。
- * onProgress 回報進度；signal 中斷時丟出 AbortError。
- */
 export async function detectBursts(
   source: PhotoSource,
   photos: PhotoEntry[],
@@ -73,7 +59,6 @@ export async function detectBursts(
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
   }
 
-  /** 開 CONCURRENCY 個工人，把 items 一個個做完 */
   async function pool(items: number[], work: (i: number) => Promise<void>, onDone: () => void) {
     let next = 0
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
@@ -85,7 +70,6 @@ export async function detectBursts(
     }))
   }
 
-  // 第一輪：讀每張的拍攝時間和內嵌縮圖（只讀檔案開頭，很快）
   let done = 0
   let total = photos.length
   await pool(photos.map((_, i) => i), async (i) => {
@@ -97,7 +81,6 @@ export async function detectBursts(
     }
   }, () => onProgress?.(++done, total))
 
-  // 第二輪：只替「需要比畫面」的照片算雜湊（有內嵌縮圖用縮圖，沒有就縮小整張，比較慢），一樣並行
   const toHash = new Set<number>()
   for (let i = 1; i < photos.length; i++) {
     if (needsHash(infos[i - 1], infos[i])) toHash.add(i - 1).add(i)
@@ -106,15 +89,12 @@ export async function detectBursts(
   onProgress?.(done, total)
   await pool([...toHash], async (i) => {
     try {
-      // HEIC 沒有 JPEG 小縮圖，用內嵌預覽圖（背景解碼）
       infos[i].hash = await dHash(infos[i].thumbnail ?? (await thumbBlob(await source.getFile(photos[i].id), 160, () => !!signal?.aborted, true)))
     } catch {
-      // 讀不到就不比，當作不同組
     }
-    infos[i].thumbnail = undefined // 用完就放掉
+    infos[i].thumbnail = undefined
   }, () => onProgress?.(++done, total))
 
-  // 第三輪：相鄰兩張要不要連在一起
   const groupOf = new Array<number>(photos.length).fill(0)
   let group = 0
   for (let i = 1; i < photos.length; i++) {
@@ -130,15 +110,3 @@ export async function detectBursts(
   return groupOf
 }
 
-/** 統計：有幾組連拍（兩張以上）、共幾張 */
-export function burstStats(groupOf: number[]) {
-  const sizes = new Map<number, number>()
-  for (const g of groupOf) sizes.set(g, (sizes.get(g) ?? 0) + 1)
-  let groups = 0
-  let photos = 0
-  for (const n of sizes.values()) if (n > 1) {
-    groups++
-    photos += n
-  }
-  return { groups, photos }
-}

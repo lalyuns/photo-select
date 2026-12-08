@@ -1,4 +1,3 @@
-// 底部列（Figma「底部列」）：左邊分類托盤，右邊導覽。按鍵和點擊都能用。
 import type { CSSProperties } from 'react'
 import { glowOf } from '../../config/categoryColors'
 import type { Category } from '../../types/model'
@@ -7,9 +6,7 @@ import styles from './BottomBar.module.css'
 
 interface Props {
   categories: Category[]
-  /** 目前這張的分類，對應的按鈕會亮起來 */
   activeId?: string
-  /** 剛剛按下的分類，閃一下當作回饋 */
   flashId?: string | null
   canPrev: boolean
   canNext: boolean

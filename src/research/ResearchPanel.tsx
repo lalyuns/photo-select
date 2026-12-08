@@ -1,5 +1,3 @@
-// 研究模式面板：網址加上 ?research=1 才會出現（?research=0 關閉），一般使用者看不到。
-// 給帶使用者測試的組員用：手動記錄觀察、匯出事件紀錄。
 import { useState, useSyncExternalStore } from 'react'
 import { clearEvents, getEvents, logEvent, subscribeEvents } from './eventLog'
 import styles from './ResearchPanel.module.css'
@@ -18,7 +16,6 @@ function readFlag(): boolean {
   }
 }
 
-// 觀察者要手動記的事（企劃書 H3、H4、H5 只能靠觀察）
 const NOTES = [
   { tag: 'H3-想搬移', label: '想搬移／想刪原檔' },
   { tag: 'H4-想放兩類', label: '想放進兩個分類' },
@@ -43,7 +40,7 @@ export function ResearchPanel() {
   function done(message: string) {
     setFlash(message)
     setTimeout(() => setFlash(''), 1500)
-    ;(document.activeElement as HTMLElement | null)?.blur() // 把焦點還給 App，方向鍵、空白鍵才不會按到面板
+    ;(document.activeElement as HTMLElement | null)?.blur()
   }
 
   function exportJson() {
@@ -82,7 +79,6 @@ export function ResearchPanel() {
             try {
               localStorage.setItem(PARTICIPANT_KEY, e.target.value)
             } catch {
-              // 存不了就只用這次
             }
           }}
         />

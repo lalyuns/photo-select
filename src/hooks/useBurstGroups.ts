@@ -1,7 +1,5 @@
-// 載入照片後在背景分析連拍（計畫五）。分析中可以照常整理，做完才出現「連拍」提示。
 import { useEffect } from 'react'
-import { burstStats, detectBursts } from '../sources/burst'
-import { logEvent } from '../research/eventLog'
+import { detectBursts } from '../sources/burst'
 import { useAppStore } from '../store/useAppStore'
 
 export function useBurstGroups() {
@@ -17,13 +15,11 @@ export function useBurstGroups() {
       return
     }
     const controller = new AbortController()
-    const started = performance.now()
     let last = 0
     setBurstProgress({ done: 0, total: photos.length })
     detectBursts(source, photos, {
       signal: controller.signal,
       onProgress: (done, total) => {
-        // 每 25 張更新一次畫面就好
         if (done - last >= 25 || done === total) {
           last = done
           setBurstProgress({ done, total })
@@ -33,9 +29,8 @@ export function useBurstGroups() {
       (groupOf) => {
         setGroups(groupOf)
         setBurstProgress(null)
-        logEvent('burst', { photoCount: photos.length, ...burstStats(groupOf), ms: Math.round(performance.now() - started) })
       },
-      () => setBurstProgress(null), // 中斷或失敗：不分組，照常整理
+      () => setBurstProgress(null),
     )
     return () => controller.abort()
   }, [source, photos, enabled])

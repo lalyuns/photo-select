@@ -1,5 +1,3 @@
-// 頂端進度線（Figma「進度線（顏色＝分類）」）：每張照片一小段，顏色＝它的分類。
-// 用 canvas 畫，三千張也只是一次繪圖，不會產生三千個元素。點一下可以跳到那一張。
 import { useEffect, useRef } from 'react'
 import type { Category } from '../../types/model'
 import type { PhotoEntry } from '../../types/source'
@@ -10,7 +8,6 @@ interface Props {
   assignments: Record<string, string>
   categories: Category[]
   cursor: number
-  /** 書籤在第幾張（-1 表示這段沒有書籤） */
   bookmark?: number
   onJump(index: number): void
 }
@@ -43,12 +40,11 @@ export function ProgressLine({ photos, assignments, categories, cursor, bookmark
       const n = photos.length
       if (n === 0) return
       const slot = width / n
-      const gap = slot > 8 ? 2 : 0 // 照片很多時段落太細，就不留空隙
-      const thin = 3 // 一般段落 3px（Figma），目前這張用整個高度凸出來
+      const gap = slot > 8 ? 2 : 0
+      const thin = 3
       photos.forEach((photo, i) => {
         const color = colorOf.get(assignments[photo.id])
         const isCurrent = i === cursor
-        // 已分類就用分類色（目前這張也是）；目前這張還沒分類時用深灰
         ctx.fillStyle = color ?? (isCurrent ? CURRENT : PENDING)
         const x = i * slot
         const w = Math.max(slot - gap, 1)
@@ -57,7 +53,6 @@ export function ProgressLine({ photos, assignments, categories, cursor, bookmark
         ctx.roundRect(x, (height - h) / 2, w, h, Math.min(2, w / 2))
         ctx.fill()
       })
-      // 書籤：藍色的小直條，比一般段落高
       if (bookmark >= 0 && bookmark < n) {
         const w = Math.max(Math.min(slot - gap, 6), 3)
         ctx.fillStyle = BOOKMARK
@@ -73,7 +68,6 @@ export function ProgressLine({ photos, assignments, categories, cursor, bookmark
     return () => observer.disconnect()
   }, [photos, assignments, categories, cursor, bookmark])
 
-  // 線只有 3px 高不好點，外面包一層比較高的透明區域負責接點擊
   return (
     <div
       className={styles.hit}

@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
-    "test-data": "node scripts/make-test-folder.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "libheif-js": "^1.23.5",

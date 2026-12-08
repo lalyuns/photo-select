@@ -1,18 +1,14 @@
-// 總覽（Tab）：一次看很多張縮圖，點一下就跳到那張繼續分類。
-// 左邊是批次清單（每批一條進度條），右邊是依批次分段的縮圖格子；上方可以只看未分類或某一類。
-// 格子只畫看得到的那幾列，四千張也不會卡。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createThumbnailCache, type ThumbnailCache } from '../../sources/thumbnails'
 import type { Category } from '../../types/model'
 import type { PhotoEntry, PhotoSource } from '../../types/source'
 import { Icon } from '../ui/Icon'
 import styles from './Overview.module.css'
 
-/** 縮圖寬度（px）：小／中／大／特大 */
 const OVERVIEW_SIZES = [120, 168, 220, 300]
 const GAP = 8
 const HEADER_H = 44
-const OVERSCAN = 400 // 上下多畫一點，捲動時不會看到空白
+const OVERSCAN = 400
 
 type Filter = 'all' | 'unsorted' | string
 
@@ -24,16 +20,13 @@ interface Props {
   cursor: number
   bookmark: string | null
   groupOf: number[] | null
-  /** 每批的起點；不分批時是 [0] */
   batchStarts: number[]
   size: number
-  /** 縮圖大小 0～3 */
   onSize(size: number): void
   onJump(index: number): void
   onClose(): void
 }
 
-/** 格子裡的一列：批次標題，或一排縮圖 */
 type Row =
   | { kind: 'header'; batch: number; top: number; height: number }
   | { kind: 'photos'; batch: number; items: number[]; top: number; height: number }
@@ -44,10 +37,8 @@ export function Overview(props: Props) {
   const [box, setBox] = useState({ width: 0, height: 0 })
   const [scrollTop, setScrollTop] = useState(0)
   const [filter, setFilter] = useState<Filter>('all')
-  // 鍵盤選取（在「篩選後」清單裡的位置）
-  const [selected, setSelected] = useState(cursor)
+  const [picked, setSelected] = useState(cursor)
 
-  // 縮圖：JPEG 用檔案內嵌的小縮圖，幾千張捲動也跟得上
   const thumbs = useMemo<ThumbnailCache | null>(
     () => (source ? createThumbnailCache(source, { width: 320, max: 400, concurrency: 4, embedded: true, newestFirst: true }) : null),
     [source],
@@ -57,7 +48,6 @@ export function Overview(props: Props) {
   useEffect(() => {
     const el = scrollerRef.current
     if (!el) return
-    // 寬度要扣掉左右內距，不然最右邊那排會被切掉
     const measure = () => {
       const style = getComputedStyle(el)
       const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
@@ -70,13 +60,12 @@ export function Overview(props: Props) {
 
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const batched = batchStarts.length > 1
-  const batchOf = (i: number) => {
+  const batchOf = useCallback((i: number) => {
     let b = 0
     while (b + 1 < batchStarts.length && batchStarts[b + 1] <= i) b++
     return b
-  }
+  }, [batchStarts])
 
-  // 篩選後要顯示的照片（存原本的位置）
   const shown = useMemo(() => {
     const out: number[] = []
     for (let i = 0; i < photos.length; i++) {
@@ -86,7 +75,6 @@ export function Overview(props: Props) {
     return out
   }, [photos, assignments, filter])
 
-  // 版面：每格寬 tileW、高 = 3:2
   const tileW = OVERVIEW_SIZES[size] ?? OVERVIEW_SIZES[1]
   const cols = Math.max(1, Math.floor((box.width + GAP) / (tileW + GAP)))
   const cellW = box.width > 0 ? (box.width - GAP * (cols - 1)) / cols : tileW
@@ -103,7 +91,6 @@ export function Overview(props: Props) {
         out.push({ kind: 'header', batch, top, height: HEADER_H })
         top += HEADER_H
       }
-      // 這一批裡的照片，一排 cols 張
       let row: number[] = []
       while (k < shown.length && (!batched || batchOf(shown[k]) === batch)) {
         row.push(shown[k++])
@@ -117,16 +104,15 @@ export function Overview(props: Props) {
         out.push({ kind: 'photos', batch, items: row, top, height: rowH })
         top += rowH
       }
-      if (batched) top += 12 // 批和批之間多空一點
+      if (batched) top += 12
     }
     return { list: out, height: top }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, cols, rowH, batched, batchStarts])
+  }, [shown, cols, rowH, batched, batchOf])
 
-  /** 某張照片在第幾列 */
+  const selected = shown.includes(picked) ? picked : shown[0] ?? -1
+
   const rowOf = (index: number) => rows.list.find((r) => r.kind === 'photos' && r.items.includes(index))
 
-  // 打開時捲到目前這張（放在畫面中間）
   const scrolledOnce = useRef(false)
   useLayoutEffect(() => {
     if (scrolledOnce.current || box.height === 0) return
@@ -135,27 +121,15 @@ export function Overview(props: Props) {
     scrolledOnce.current = true
   })
 
-  // 換篩選時，選取跳到第一張符合的
   useEffect(() => {
-    if (!shown.includes(selected)) setSelected(shown[0] ?? -1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown])
-
-  /** 讓某張出現在畫面裡 */
-  function reveal(index: number) {
-    const row = rowOf(index)
-    const el = scrollerRef.current
-    if (!row || !el) return
-    if (row.top < el.scrollTop + 8) el.scrollTop = row.top - (batched ? HEADER_H : 8)
-    else if (row.top + row.height > el.scrollTop + el.clientHeight) el.scrollTop = row.top + row.height - el.clientHeight + 8
-  }
-
-  // 鍵盤：方向鍵移動、Enter 跳過去、Tab／Esc 關閉
-  const keyState = useRef({ shown, selected, cols })
-  keyState.current = { shown, selected, cols }
-  useEffect(() => {
+    function reveal(index: number) {
+      const row = rows.list.find((r) => r.kind === 'photos' && r.items.includes(index))
+      const el = scrollerRef.current
+      if (!row || !el) return
+      if (row.top < el.scrollTop + 8) el.scrollTop = row.top - (batched ? HEADER_H : 8)
+      else if (row.top + row.height > el.scrollTop + el.clientHeight) el.scrollTop = row.top + row.height - el.clientHeight + 8
+    }
     function onKey(e: KeyboardEvent) {
-      const { shown, selected, cols } = keyState.current
       if (e.code === 'Tab' || e.code === 'Escape') {
         e.preventDefault()
         onClose()
@@ -178,10 +152,8 @@ export function Overview(props: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose, onJump, rows])
+  }, [onClose, onJump, rows, batched, shown, selected, cols])
 
-  // 各分類張數（篩選按鈕用）
   const counts = useMemo(() => {
     const m: Record<string, number> = {}
     for (const p of photos) {
@@ -192,14 +164,12 @@ export function Overview(props: Props) {
   }, [photos, assignments])
   const unsortedCount = photos.length - Object.values(counts).reduce((a, b) => a + b, 0)
 
-  /** 批次標題：點一下跳到這批第一張還沒分的 */
   function jumpToBatch(b: number) {
     const start = batchStarts[b]
     const end = batchStarts[b + 1] ?? photos.length
     for (let i = start; i < end; i++) if (!assignments[photos[i].id]) return onJump(i)
     onJump(start)
   }
-  /** 左邊批次清單：捲到那一批 */
   function scrollToBatch(b: number) {
     const header = rows.list.find((r) => r.batch === b)
     if (header && scrollerRef.current) scrollerRef.current.scrollTo({ top: header.top, behavior: 'smooth' })
@@ -207,7 +177,6 @@ export function Overview(props: Props) {
 
   const visible = rows.list.filter((r) => r.top + r.height >= scrollTop - OVERSCAN && r.top <= scrollTop + box.height + OVERSCAN)
   const currentBatch = batchOf(cursor)
-  // 目前畫面最上面是哪一批（左邊清單標示用）
   const topBatch = rows.list.find((r) => r.top + r.height > scrollTop + 1)?.batch ?? 0
 
   return (

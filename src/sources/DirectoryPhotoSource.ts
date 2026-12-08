@@ -1,8 +1,6 @@
-// PhotoSource 的真實版：讀使用者用 Chrome 選的資料夾（只讀第一層，不進子資料夾）。
 import type { PhotoEntry, PhotoSource, ScanResult } from '../types/source'
 import { classifyFile, naturalCompare } from './fileNames'
 
-/** 一次同時讀幾個檔案的資訊（太多會卡，太少會慢） */
 const SCAN_BATCH = 64
 
 export interface DirectoryPhotoSource extends PhotoSource {
@@ -10,7 +8,6 @@ export interface DirectoryPhotoSource extends PhotoSource {
 }
 
 export function createDirectoryPhotoSource(dir: FileSystemDirectoryHandle): DirectoryPhotoSource {
-  // 掃描後記住每個檔名對應的檔案 handle，getFile 時直接用
   const files = new Map<string, FileSystemFileHandle>()
 
   return {
@@ -23,13 +20,12 @@ export function createDirectoryPhotoSource(dir: FileSystemDirectoryHandle): Dire
       const supported: FileSystemFileHandle[] = []
 
       for await (const entry of dir.values()) {
-        if (entry.kind !== 'file') continue // 子資料夾先不處理
+        if (entry.kind !== 'file') continue
         const kind = classifyFile(entry.name)
         if (kind === 'supported') supported.push(entry)
         else if (kind === 'raw') unsupported[kind] = (unsupported[kind] ?? 0) + 1
       }
 
-      // 讀檔案大小與修改時間（只讀資訊，不讀內容），分批並行
       const photos: PhotoEntry[] = []
       for (let i = 0; i < supported.length; i += SCAN_BATCH) {
         const batch = supported.slice(i, i + SCAN_BATCH)

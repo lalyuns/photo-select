@@ -1,4 +1,3 @@
-// 完成畫面（Figma 13「完成・示範結果」）：告訴使用者照片去了哪裡。
 import { Ambient } from '../components/Ambient'
 import styles from '../components/review/Review.module.css'
 import { Button } from '../components/ui/Button'
@@ -14,7 +13,6 @@ export function DoneScreen() {
   const categories = useAppStore((s) => s.categories)
   const backdrop = usePhotoUrl(source, photos[0]?.id, { quick: true })
 
-  // 照分類設定的順序排，不是照複製完成的先後
   const order = categories.map((c) => c.folderName)
   const folders = Object.entries(summary?.byFolder ?? {}).sort(
     ([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),

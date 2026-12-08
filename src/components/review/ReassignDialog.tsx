@@ -1,4 +1,3 @@
-// 修改分類（Figma「修改分類｜照片」）：看大一點的照片，點按鈕或按分類鍵改到別的分類。
 import { useEffect } from 'react'
 import { glowOf } from '../../config/categoryColors'
 import { resolveKey } from '../../config/keys'
@@ -22,7 +21,6 @@ interface Props {
 export function ReassignDialog({ photo, source, categories, currentId, onPick, onClose }: Props) {
   const { url } = usePhotoUrl(source, photo?.id)
 
-  // 對話框開著時也能直接按分類鍵
   useEffect(() => {
     if (!photo) return
     function onKeyDown(e: KeyboardEvent) {

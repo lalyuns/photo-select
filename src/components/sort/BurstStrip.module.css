@@ -1,4 +1,3 @@
-/* 連拍比較列：照片下方、狀態提示上方 */
 .strip {
   position: absolute;
   left: 50%;
@@ -37,7 +36,6 @@
   border: 0;
   border-radius: 10px;
   background: none;
-  /* 外框 = 分類色；還沒分類就沒有 */
   box-shadow: 0 0 0 3px var(--mark);
   opacity: 0.62;
   cursor: pointer;
@@ -55,7 +53,6 @@
 }
 .blank { width: 96px; background: var(--fill-button); }
 
-/* 目前看的那張：不透明、浮起來、底下一條黑線 */
 .current {
   opacity: 1;
   transform: translateY(-3px);

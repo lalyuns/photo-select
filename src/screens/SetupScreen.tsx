@@ -1,5 +1,3 @@
-// 畫面 B：分類設定（Figma 02、03、設定｜快捷鍵衝突、設定｜新增分類、設定｜整理中修改）
-// 先在「草稿」上改，按「開始整理／儲存並繼續」才真正存進 store；按返回／取消就不存。
 import { useState, type CSSProperties } from 'react'
 import { Ambient } from '../components/Ambient'
 import { AddCategoryDialog } from '../components/setup/AddCategoryDialog'
@@ -12,14 +10,12 @@ import { glowOf, nextColor, pickColor } from '../config/categoryColors'
 import { findConflict, isAssignable, keyLabel, reservedReason, suggestKey } from '../config/keys'
 import { useKeyCapture } from '../hooks/useKeyCapture'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
-import { logEvent } from '../research/eventLog'
 import { folderNameError, formatUnsupported } from '../sources/fileNames'
 import { BATCH_SIZES, BATCH_THRESHOLD, DEFAULT_CATEGORIES, computeBatches, useAppStore } from '../store/useAppStore'
 import type { Category } from '../types/model'
 
 const MAX_CATEGORIES = 10
 
-/** 草稿裡的一列：多記一個「資料夾名稱是不是自己改過」，沒改過就跟著分類名稱走 */
 interface Row extends Category {
   folderTouched: boolean
 }
@@ -46,7 +42,6 @@ export function SetupScreen() {
   const { goTo, setCategories, updateSettings } = useAppStore.getState()
   const batchCount = computeBatches(photos.length, settings.batchSize, groupOf).length
 
-  // 從整理畫面進來 = Figma「設定｜整理中修改」：按鈕變成「取消／儲存並繼續」
   const midSort = prevScreen === 'sort'
   const backdrop = usePhotoUrl(source, photos[0]?.id, { quick: true })
 
@@ -64,7 +59,6 @@ export function SetupScreen() {
     update(row.id, row.folderTouched ? { name } : { name, folderName: name })
   }
 
-  // 按下新快捷鍵之後
   function applyKey(row: Row, code: string) {
     setCapturingId(null)
     setMessage(null)
@@ -75,7 +69,6 @@ export function SetupScreen() {
     }
     const other = findConflict(rows, code, row.id)
     if (other) {
-      logEvent('key_conflict', { where: 'row' })
       setConflict({ rowId: row.id, code, other, suggestion: suggestKey(rows, row.id) })
       return
     }
@@ -93,7 +86,6 @@ export function SetupScreen() {
     setRows((list) => list.filter((r) => r.id !== row.id))
   }
 
-  // 檢查草稿有沒有問題
   const problems: string[] = []
   rows.forEach((r, i) => {
     if (!r.name.trim()) problems.push(`第 ${i + 1} 列的分類名稱是空的`)
@@ -104,7 +96,6 @@ export function SetupScreen() {
   const dupFolder = folders.find((f, i) => f && folders.indexOf(f) !== i)
   if (dupFolder) problems.push(`有兩個分類都存到「${dupFolder}」資料夾`)
 
-  // 整理到一半移除分類：有照片已經分進去的話，先提醒
   const counts = new Map<string, number>()
   for (const id of Object.values(assignments)) counts.set(id, (counts.get(id) ?? 0) + 1)
   const removedWithPhotos = saved.filter((c) => !rows.some((r) => r.id === c.id) && counts.get(c.id))
@@ -125,7 +116,6 @@ export function SetupScreen() {
   }
 
   const skipped = formatUnsupported(unsupported)
-  // 只在出錯時顯示文字；新增、移除、改鍵看表格就知道
   const subtitle = message?.error ? message.text : null
 
   return (
@@ -212,7 +202,6 @@ export function SetupScreen() {
             </ul>
           )}
 
-          {/* 整理方式（計畫一、二、五）：改了立刻生效，下次沿用 */}
           <fieldset className={styles.options}>
             <legend>整理方式</legend>
             {photos.length > BATCH_THRESHOLD && (
@@ -268,7 +257,6 @@ export function SetupScreen() {
         </section>
       </main>
 
-      {/* 正在等待按鍵時，在背後抓那一次按鍵 */}
       <CaptureListener
         row={rows.find((r) => r.id === capturingId)}
         onKey={applyKey}
@@ -277,7 +265,6 @@ export function SetupScreen() {
 
       <AddCategoryDialog open={adding} categories={rows} onAdd={addCategory} onClose={() => setAdding(false)} />
 
-      {/* Figma「設定｜快捷鍵衝突」 */}
       <Dialog
         open={conflict !== null}
         title={conflict ? `${keyLabel(conflict.code)} 已分給「${conflict.other.name}」` : ''}
@@ -319,7 +306,6 @@ export function SetupScreen() {
   )
 }
 
-// 抽成元件，才能依「目前在等哪一列」啟用或關閉按鍵攔截
 function CaptureListener({ row, onKey, onCancel }: { row?: Row; onKey(row: Row, code: string): void; onCancel(): void }) {
   useKeyCapture(row !== undefined, (code) => row && onKey(row, code), onCancel)
   return null

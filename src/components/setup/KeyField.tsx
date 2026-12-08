@@ -1,4 +1,3 @@
-// 設定表格的「快捷鍵」欄（Figma「快捷鍵 1」）：平常顯示「更改 [1]」，點一下進入等待按鍵。
 import { Keycap } from '../ui/Keycap'
 import styles from './Setup.module.css'
 

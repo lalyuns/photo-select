@@ -1,8 +1,6 @@
-// 新增分類（Figma「設定｜新增分類」）：輸入名稱，用推薦的按鍵，或按下自己想用的鍵。
 import { useState } from 'react'
 import { findConflict, isAssignable, keyLabel, reservedReason, suggestKey } from '../../config/keys'
 import { useKeyCapture } from '../../hooks/useKeyCapture'
-import { logEvent } from '../../research/eventLog'
 import type { Category } from '../../types/model'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -19,7 +17,6 @@ export function AddCategoryDialog({ open, categories, onAdd, onClose }: Props) {
   return open ? <AddCategoryForm categories={categories} onAdd={onAdd} onClose={onClose} /> : null
 }
 
-// 拆成內層元件：每次打開都是全新的狀態，不會留著上次輸入的名字
 function AddCategoryForm({ categories, onAdd, onClose }: Omit<Props, 'open'>) {
   const [name, setName] = useState('')
   const [key, setKey] = useState(() => suggestKey(categories) ?? '')
@@ -36,8 +33,6 @@ function AddCategoryForm({ categories, onAdd, onClose }: Omit<Props, 'open'>) {
       }
       const other = findConflict(categories, code)
       if (other) {
-        logEvent('key_conflict', { where: 'add' })
-        // Figma「設定｜快捷鍵衝突」：F 已分給「朋友美照」，換成未使用的 G
         setNote(`${keyLabel(code)} 已分給「${other.name}」，先用未使用的 ${keyLabel(key)}。`)
         return
       }

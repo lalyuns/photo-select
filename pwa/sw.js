@@ -1,11 +1,3 @@
-// 離線用的 Service Worker（老師回饋 1：做成可以在本機打開的 App）。
-// 這個檔案是範本：npm run build 時 vite.config.ts 會填入版本號和要預先存的檔案清單，輸出成 dist/sw.js。
-// 策略：
-//   - 第一次打開就把整個 App（程式、圖示、示範照片）存進快取 → 之後沒網路也能開
-//   - 頁面本身：先試網路（拿到新版），沒網路就用快取
-//   - 其他檔案：先用快取（檔名有 hash，內容不會變）
-//   - Google 字型：用快取，背景更新
-// 使用者的照片從來不經過這裡：照片是直接從本機資料夾讀的，不是網路請求。
 const VERSION = '__VERSION__'
 const CACHE = `photo-select-${VERSION}`
 const FONT_CACHE = 'photo-select-fonts'
@@ -14,7 +6,6 @@ const PRECACHE = __PRECACHE__
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      // 一個檔案失敗不要讓整個安裝失敗
       Promise.all(PRECACHE.map((path) => cache.add(new URL(path, self.registration.scope)).catch(() => {}))),
     ).then(() => self.skipWaiting()),
   )

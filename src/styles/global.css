@@ -12,14 +12,12 @@ body {
 
 button { font: inherit; color: inherit; }
 
-/* 小毛玻璃：工具列、分類托盤、狀態提示、相冊卡 */
 .glass {
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--line);
 }
 
-/* 大毛玻璃：設定面板、檢查面板、對話框 */
 .glass-panel {
   background: var(--panel-bg);
   backdrop-filter: blur(var(--panel-blur));
@@ -27,10 +25,6 @@ button { font: inherit; color: inherit; }
   border-radius: var(--radius-panel);
 }
 
-/*
- * 首頁標題字：霞鶩文楷 TC 粗體（LXGW WenKai TC，SIL OFL 授權）。
- * 只切出「照片篩選小助手」七個字，約 3 KB；改標題要重新切字（見 docs/CONVENTIONS.md）。
- */
 @font-face {
   font-family: 'Title WenKai';
   font-weight: 700;

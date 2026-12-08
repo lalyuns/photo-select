@@ -1,4 +1,3 @@
-// libheif-js 沒有附型別；我們只用到底層的 C 函式（Emscripten 匯出）。
 declare module 'libheif-js/libheif-wasm/libheif-bundle.mjs' {
   export interface LibHeif {
     HEAPU8: Uint8Array

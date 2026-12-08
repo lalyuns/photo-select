@@ -1,13 +1,3 @@
-// 產生測試用的照片資料夾（軌道 E）。
-//
-// 用法：
-//   npm run test-data -- <輸出位置> [張數]
-//   npm run test-data -- ~/Desktop/照片篩選器測試 3000
-//
-// 會產生：
-//   手機/      指定張數的 JPEG（IMG_0001.jpg…）＋各種特殊情況
-//   相機B/     20 張跟「手機」同名的照片：歸檔到同一個位置時要自動改名，不能覆蓋
-//   H1-100張/  固定 100 張，給 H1 計時用（Finder 和照片篩選器各整理一次）
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -39,33 +29,28 @@ async function copies(dir, n, name = (i) => `IMG_${pad(i + 1)}.jpg`) {
   }
 }
 
-// 1. 手機：一般照片 + 特殊情況
 const phone = join(root, '手機')
 await copies(phone, count)
 const special = {
-  '貓咪 2026-11-03 下午.jpg': 'jpg',     // 中文和空白
-  'photo (1).jpeg': 'jpg',               // 括號、.jpeg
-  'IMG_0001 2.jpg': 'jpg',               // 看起來像已經改名過的
-  'scan.PNG': 'jpg',                     // 大寫副檔名（內容其實是 JPEG，瀏覽器照樣讀得到）
-  'broken.jpg': 'broken',                // 壞掉的檔案：要顯示「這張讀不到」，不能卡住
-  '._IMG_0002.JPG': 'broken',            // SD 卡在 Mac 上留下的隱藏檔：要跳過
-  '.DS_Store': 'broken',                 // Mac 隱藏檔：要跳過
-  'notes.txt': 'text',                   // 不是照片：要跳過
+  '貓咪 2026-11-03 下午.jpg': 'jpg',
+  'photo (1).jpeg': 'jpg',
+  'IMG_0001 2.jpg': 'jpg',
+  'scan.PNG': 'jpg',
+  'broken.jpg': 'broken',
+  '._IMG_0002.JPG': 'broken',
+  '.DS_Store': 'broken',
+  'notes.txt': 'text',
 }
 for (const [name, kind] of Object.entries(special)) {
   if (kind === 'jpg') await copyFile(sample(0), join(phone, name))
   else if (kind === 'broken') await writeFile(join(phone, name), Buffer.from([0xff, 0xd8, 0x00, 0x01, 0x02]))
   else await writeFile(join(phone, name), '這不是照片')
 }
-// RAW：只要副檔名對就好，內容不重要（H6：要被統計、跳過）。HEIC 已支援，要測請放真的 iPhone 照片
 for (let i = 1; i <= 8; i++) await writeFile(join(phone, `DSC0${pad(i)}.ARW`), 'fake raw')
-// 子資料夾：目前只讀第一層，裡面的照片不該出現
 await copies(join(phone, '子資料夾'), 3, (i) => `IMG_SUB_${i + 1}.jpg`)
 
-// 2. 相機B：跟手機同名
 await copies(join(root, '相機B'), 20)
 
-// 3. H1 計時用：固定 100 張
 await copies(join(root, 'H1-100張'), 100)
 
 console.log(`完成：${root}

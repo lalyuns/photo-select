@@ -1,11 +1,9 @@
-/* 數值照 Figma 04「整理・第 1 張」（1440 × 900） */
 .page {
   position: relative;
   height: 100vh;
   overflow: hidden;
 }
 
-/* 工具列/左 */
 .back {
   position: absolute;
   top: 24px;
@@ -38,7 +36,6 @@
 .home:focus-visible,
 .where:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* 工具列/右 */
 .tools {
   position: absolute;
   top: 24px;
@@ -64,17 +61,7 @@
 .tool:hover:not(:disabled) { background: var(--fill-button); }
 .tool:disabled { opacity: 0.35; cursor: default; }
 .tool kbd { font-size: 10.5px; }
-.helpLink {
-  padding: 0 0 0 10px;
-  border: 0;
-  background: none;
-  font-size: var(--text-sm);
-  color: var(--ink-subtle);
-  cursor: pointer;
-}
-.helpLink:hover { color: var(--ink-strong); }
 
-/* 照片：上緣 82px，下面留給狀態提示和底部列 */
 .stage {
   position: absolute;
   top: 82px;
@@ -82,7 +69,6 @@
   right: 0;
   bottom: 134px;
   margin: 0;
-  /* 用 flex 置中：照片的 max-height: 100% 才會以這個區塊的高度為準 */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -107,7 +93,6 @@
   color: #c4291f;
 }
 
-/* 狀態提示：照片下方 */
 .status {
   position: absolute;
   left: 50%;
@@ -136,15 +121,12 @@
 
 .back:focus-visible,
 .tool:focus-visible,
-.helpLink:focus-visible,
 .statusUndo:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* 放大 */
-/* 放大檢視：黑底撐滿整個畫面，照片照比例放到最大 */
 .viewer {
   position: fixed;
   inset: 0;
-  z-index: 4; /* 在分類邊框閃光（5）下面，閃光照樣看得到 */
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -162,7 +144,6 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* 左下角淡淡的檔名，滑鼠移上去才清楚 */
 .viewerInfo {
   position: absolute;
   left: 20px;
@@ -182,12 +163,10 @@
   .viewer { animation: none; }
 }
 
-/* 視窗比較矮時，縮小上下留白 */
 @media (max-height: 640px) {
   .stage { top: 72px; bottom: 120px; }
 }
 
-/* 連拍提示（計畫五）：上方正中間 */
 .burst {
   position: absolute;
   top: 28px;
@@ -208,10 +187,8 @@ button.burst:hover { background: rgba(255, 255, 255, 0.75); }
 .burstQuiet { color: var(--ink-subtle); }
 .burst:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* 比較連拍時，照片往上讓出小圖列的位置 */
 .stageCompare { bottom: 238px; }
 
-/* 計畫一：分類回饋。邊框閃一下分類色 + 照片中間出現「→ 分類」 */
 .edge {
   position: fixed;
   inset: 0;
@@ -247,7 +224,6 @@ button.burst:hover { background: rgba(255, 255, 255, 0.75); }
   70% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
 }
-/* 不喜歡動畫的使用者：只淡入淡出，不縮放、不位移 */
 @media (prefers-reduced-motion: reduce) {
   @keyframes toast {
     0%, 100% { opacity: 0; transform: translate(-50%, -50%); }
@@ -255,13 +231,11 @@ button.burst:hover { background: rgba(255, 255, 255, 0.75); }
   }
 }
 
-/* 一批完成的小結（計畫二） */
 .batchCounts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
 .batchCounts li { display: flex; align-items: center; gap: 6px; font-size: var(--text-md); color: var(--ink-muted); }
 .batchCounts i { width: 10px; height: 10px; border-radius: 50%; }
 .batchCounts b { color: var(--ink-strong); }
 .batchMore { margin: 12px 0 0; font-size: var(--text-sm); color: var(--ink-muted); }
 
-/* 書籤 */
 .toolOn { color: #007AFF; }
 .notice { --fb: rgba(28, 28, 32, 0.78); font-size: 17px; animation-duration: 0.9s; }
