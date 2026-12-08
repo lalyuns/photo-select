@@ -8,12 +8,10 @@ export function useFullscreen() {
     return () => document.removeEventListener('fullscreenchange', update)
   }, [])
 
-  function toggle() {
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-    else {
-      void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
-    }
-  }
+  return { on, supported: typeof document !== 'undefined' && !!document.fullscreenEnabled }
+}
 
-  return { on, toggle, supported: typeof document !== 'undefined' && !!document.fullscreenEnabled }
+export function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+  else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
 }

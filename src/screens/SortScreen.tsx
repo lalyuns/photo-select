@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Ambient } from '../components/Ambient'
 import { HelpDialog } from '../components/HelpDialog'
 import { BottomBar } from '../components/sort/BottomBar'
@@ -11,10 +11,10 @@ import { Icon } from '../components/ui/Icon'
 import { Keycap } from '../components/ui/Keycap'
 import { resolveKey } from '../config/keys'
 import { playAssign, playBatchDone, playUndo } from '../feedback/sound'
-import { useFullscreen } from '../hooks/useFullscreen'
+import { toggleFullscreen, useFullscreen } from '../hooks/useFullscreen'
 import { usePhotoWindow } from '../hooks/usePhotoWindow'
 import { createThumbnailCache } from '../sources/thumbnails'
-import { batchIndexOf, computeBatches, groupMembers, useAppStore } from '../store/useAppStore'
+import { batchIndexOf, computeBatches, groupMembers, nextUnsorted, useAppStore } from '../store/useAppStore'
 import styles from './SortScreen.module.css'
 
 type Overlay = 'zoom' | 'help' | 'batch' | 'overview' | null
@@ -25,21 +25,34 @@ interface Feedback {
   n: number
 }
 
-function batchStarts() {
-  const { photos, settings, groupOf, sortMode } = useAppStore.getState()
+type BatchInput = Pick<ReturnType<typeof useAppStore.getState>, 'photos' | 'settings' | 'groupOf' | 'sortMode'>
+
+function batchStarts({ photos, settings, groupOf, sortMode }: BatchInput) {
   if (sortMode === 'unsorted') return [0]
   return computeBatches(photos.length, settings.batchOn ? settings.batchSize : null, groupOf)
 }
 
 function jumpPast(end: number) {
   const { photos, assignments, sortMode, jumpTo } = useAppStore.getState()
-  if (sortMode === 'unsorted') {
-    const order = [...photos.keys()].slice(end + 1).concat([...photos.keys()].slice(0, end + 1))
-    const target = order.find((i) => !assignments[photos[i].id])
-    if (target !== undefined) jumpTo(target)
-    return
-  }
-  jumpTo(Math.min(end + 1, photos.length - 1))
+  if (sortMode !== 'unsorted') return jumpTo(Math.min(end + 1, photos.length - 1))
+  const target = nextUnsorted(photos, assignments, end + 1)
+  if (target >= 0) jumpTo(target)
+}
+
+function useExpire<T>(value: T | null, clear: (v: null) => void, ms: number) {
+  useEffect(() => {
+    if (!value) return
+    const timer = setTimeout(() => clear(null), ms)
+    return () => clearTimeout(timer)
+  }, [value, clear, ms])
+}
+
+function Tool({ label, on, onClick, disabled, children }: { label: string; on?: boolean; onClick(): void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" className={`${styles.tool} ${on ? styles.toolOn : ''}`} onClick={onClick} disabled={disabled} aria-pressed={on} aria-label={label} title={label}>
+      {children}
+    </button>
+  )
 }
 
 export function SortScreen() {
@@ -64,16 +77,9 @@ export function SortScreen() {
   const fullscreen = useFullscreen()
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [batchDone, setBatchDone] = useState(0)
-  const overlayRef = useRef<Overlay>(null)
-  useEffect(() => {
-    overlayRef.current = overlay
-  }, [overlay])
   const [notice, setNotice] = useState<{ text: string; n: number } | null>(null)
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(null), 900)
-    return () => clearTimeout(timer)
-  }, [notice])
+  useExpire(feedback, setFeedback, 700)
+  useExpire(notice, setNotice, 900)
   function doBookmark() {
     const on = useAppStore.getState().toggleBookmark()
     setNotice({ text: on ? '已加書籤' : '已取消書籤', n: performance.now() })
@@ -82,17 +88,13 @@ export function SortScreen() {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
   const [burstGroup, setBurstGroup] = useState<number | null>(null)
-  const burstRef = useRef<number | null>(null)
-  useEffect(() => {
-    burstRef.current = burstGroup
-  }, [burstGroup])
   const burstOpen = burstGroup !== null && groupOf?.[cursor] === burstGroup
   const thumbs = useMemo(() => (source ? createThumbnailCache(source, { width: 240, max: 60 }) : null), [source])
   useEffect(() => () => thumbs?.dispose(), [thumbs])
 
   function toggleBurst() {
     const { groupOf, cursor } = useAppStore.getState()
-    if (burstRef.current !== null) {
+    if (latest.current.burstGroup !== null) {
       setBurstGroup(null)
       return
     }
@@ -104,7 +106,7 @@ export function SortScreen() {
     const before = useAppStore.getState()
     const groupIdx = groupMembers(before.groupOf, before.cursor)
     const members = group ? groupIdx.length : 1
-    const comparing = burstRef.current !== null && groupIdx.length > 1
+    const comparing = latest.current.burstGroup !== null && groupIdx.length > 1
     if (members > 1) before.assignGroup(categoryId)
     else before.assign(categoryId)
 
@@ -125,7 +127,7 @@ export function SortScreen() {
     const index = after.categories.findIndex((c) => c.id === categoryId)
     if (after.settings.soundOn) playAssign(index, categoryId === 'delete')
 
-    const starts = batchStarts()
+    const starts = batchStarts(after)
     if (starts.length > 1) {
       const b = batchIndexOf(starts, before.cursor)
       const end = starts[b + 1] ?? after.photos.length
@@ -145,17 +147,9 @@ export function SortScreen() {
     setFeedback(null)
     if (settings.soundOn) playUndo()
   }
-  const assignRef = useRef(doAssign)
-  const undoRef = useRef(doUndo)
-  const toggleBurstRef = useRef(toggleBurst)
-  const bookmarkRef = useRef(doBookmark)
-  const fullscreenRef = useRef(fullscreen.toggle)
+  const latest = useRef({ overlay, burstGroup, doAssign, doUndo, toggleBurst, doBookmark, step })
   useEffect(() => {
-    bookmarkRef.current = doBookmark
-    fullscreenRef.current = fullscreen.toggle
-    assignRef.current = doAssign
-    undoRef.current = doUndo
-    toggleBurstRef.current = toggleBurst
+    latest.current = { overlay, burstGroup, doAssign, doUndo, toggleBurst, doBookmark, step }
   })
 
   useEffect(() => {
@@ -166,8 +160,9 @@ export function SortScreen() {
         return
       }
       shiftAlone = false
-      const zoomed = overlayRef.current === 'zoom'
-      if (overlayRef.current && !zoomed) return
+      const { overlay, doAssign, doUndo, doBookmark, step } = latest.current
+      const zoomed = overlay === 'zoom'
+      if (overlay && !zoomed) return
       const action = resolveKey(e, useAppStore.getState().categories)
       if (!action) return
       e.preventDefault()
@@ -176,21 +171,21 @@ export function SortScreen() {
         return
       }
       switch (action.type) {
-        case 'assign': assignRef.current(action.categoryId, action.group); break
-        case 'undo': undoRef.current(); break
+        case 'assign': doAssign(action.categoryId, action.group); break
+        case 'undo': doUndo(); break
         case 'next': step(1); break
         case 'prev': step(-1); break
         case 'zoom': setOverlay('zoom'); break
         case 'help': setOverlay('help'); break
         case 'overview': setOverlay('overview'); break
         case 'close': setBurstGroup(null); break
-        case 'bookmark': bookmarkRef.current(); break
-        case 'fullscreen': fullscreenRef.current(); break
+        case 'bookmark': doBookmark(); break
+        case 'fullscreen': toggleFullscreen(); break
       }
     }
     function onKeyUp(e: KeyboardEvent) {
       if (e.key !== 'Shift') return
-      if (shiftAlone && !overlayRef.current) toggleBurstRef.current()
+      if (shiftAlone && !latest.current.overlay) latest.current.toggleBurst()
       shiftAlone = false
     }
     window.addEventListener('keydown', onKeyDown)
@@ -203,7 +198,7 @@ export function SortScreen() {
 
   function step(delta: 1 | -1) {
     const { groupOf, cursor, next, prev, jumpTo } = useAppStore.getState()
-    if (burstRef.current !== null) {
+    if (latest.current.burstGroup !== null) {
       const m = groupMembers(groupOf, cursor)
       const pos = m.indexOf(cursor) + delta
       if (pos >= 0 && pos < m.length) jumpTo(m[pos])
@@ -213,12 +208,6 @@ export function SortScreen() {
     else prev()
   }
 
-  useEffect(() => {
-    if (!feedback) return
-    const timer = setTimeout(() => setFeedback(null), 700)
-    return () => clearTimeout(timer)
-  }, [feedback])
-
   const unsortedCount = photos.reduce((n, p) => n + (assignments[p.id] ? 0 : 1), 0)
 
   useEffect(() => {
@@ -227,7 +216,7 @@ export function SortScreen() {
     return () => clearTimeout(timer)
   }, [sortMode, unsortedCount, goTo])
 
-  const starts = sortMode === 'unsorted' ? [0] : computeBatches(photos.length, settings.batchOn ? settings.batchSize : null, groupOf)
+  const starts = batchStarts({ photos, settings, groupOf, sortMode })
   const batch = batchIndexOf(starts, cursor)
   const batchStart = starts[batch]
   const batchEnd = starts[batch + 1] ?? photos.length
@@ -250,6 +239,16 @@ export function SortScreen() {
   const bookmarkIndex = bookmark ? photos.findIndex((p) => p.id === bookmark) : -1
 
   const fbCategory = feedback && categories.find((c) => c.id === feedback.categoryId)
+  const toasts = (
+    <>
+      {feedback && fbCategory && (
+        <span key={feedback.n} className={styles.toast} style={{ '--fb': fbCategory.color } as CSSProperties} aria-hidden="true">
+          → {fbCategory.name}{feedback.count > 1 ? ` ×${feedback.count}` : ''}
+        </span>
+      )}
+      {notice && <span key={notice.n} className={`${styles.toast} ${styles.notice}`} aria-hidden="true">{notice.text}</span>}
+    </>
+  )
 
   return (
     <Ambient photo={url}>
@@ -302,46 +301,25 @@ export function SortScreen() {
         )}
 
         <div className={`glass ${styles.tools}`}>
-          <button type="button" className={styles.tool} onClick={doUndo} disabled={history.length === 0} aria-label="撤回" title="撤回">
+          <Tool label="撤回" onClick={doUndo} disabled={history.length === 0}>
             <Icon name="undo" />
             <Keycap code="KeyZ" label="⌘Z" />
-          </button>
-          <button
-            type="button"
-            className={styles.tool}
-            onClick={() => updateSettings({ soundOn: !settings.soundOn })}
-            aria-pressed={settings.soundOn}
-            aria-label={settings.soundOn ? '關閉提示音' : '開啟提示音'}
-            title={settings.soundOn ? '關閉提示音' : '開啟提示音'}
-          >
+          </Tool>
+          <Tool label="提示音" onClick={() => updateSettings({ soundOn: !settings.soundOn })}>
             <Icon name={settings.soundOn ? 'sound' : 'mute'} />
-          </button>
-          <button type="button" className={styles.tool} onClick={() => goTo('setup')} aria-label="分類設定" title="分類設定">
+          </Tool>
+          <Tool label="分類設定" onClick={() => goTo('setup')}>
             <Icon name="sliders" />
-          </button>
-          <button
-            type="button"
-            className={`${styles.tool} ${isBookmarked ? styles.toolOn : ''}`}
-            onClick={doBookmark}
-            aria-pressed={isBookmarked}
-            aria-label="書籤"
-            title="書籤：下次從這張開始（B）"
-          >
+          </Tool>
+          <Tool label="書籤（B）" on={isBookmarked} onClick={doBookmark}>
             <Icon name={isBookmarked ? 'bookmarkOn' : 'bookmark'} />
-          </button>
+          </Tool>
           {fullscreen.supported && (
-            <button
-              type="button"
-              className={styles.tool}
-              onClick={fullscreen.toggle}
-              aria-pressed={fullscreen.on}
-              aria-label={fullscreen.on ? '離開全螢幕' : '全螢幕'}
-              title={fullscreen.on ? '離開全螢幕（F）' : '全螢幕（F）'}
-            >
+            <Tool label="全螢幕（F）" onClick={toggleFullscreen}>
               <Icon name={fullscreen.on ? 'shrink' : 'expand'} />
-            </button>
+            </Tool>
           )}
-          <button type="button" className={styles.tool} onClick={() => setOverlay('help')} aria-label="說明" title="說明">?</button>
+          <Tool label="說明（?）" onClick={() => setOverlay('help')}>?</Tool>
           <Button variant="primary" size="sm" onClick={() => goTo('review')}>檢查結果</Button>
         </div>
 
@@ -360,14 +338,7 @@ export function SortScreen() {
             )
           )}
 
-          {feedback && fbCategory && overlay !== 'zoom' && (
-            <span key={feedback.n} className={styles.toast} style={{ '--fb': fbCategory.color } as CSSProperties} aria-hidden="true">
-              → {fbCategory.name}{feedback.count > 1 ? ` ×${feedback.count}` : ''}
-            </span>
-          )}
-          {notice && overlay !== 'zoom' && (
-            <span key={notice.n} className={`${styles.toast} ${styles.notice}`} aria-hidden="true">{notice.text}</span>
-          )}
+          {overlay !== 'zoom' && toasts}
         </figure>
 
         {feedback && fbCategory && (
@@ -423,12 +394,7 @@ export function SortScreen() {
             {current?.name}
             {photos.length > 1 && <span>{cursor + 1} / {photos.length}</span>}
           </p>
-          {feedback && fbCategory && (
-            <span key={feedback.n} className={styles.toast} style={{ '--fb': fbCategory.color } as CSSProperties} aria-hidden="true">
-              → {fbCategory.name}{feedback.count > 1 ? ` ×${feedback.count}` : ''}
-            </span>
-          )}
-          {notice && <span key={notice.n} className={`${styles.toast} ${styles.notice}`} aria-hidden="true">{notice.text}</span>}
+          {toasts}
         </div>
       )}
 

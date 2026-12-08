@@ -32,7 +32,7 @@ function findUnsorted(photos: PhotoEntry[], assignments: Record<string, string>,
   return -1
 }
 
-function nextUnsorted(photos: PhotoEntry[], assignments: Record<string, string>, from: number): number {
+export function nextUnsorted(photos: PhotoEntry[], assignments: Record<string, string>, from: number): number {
   const after = findUnsorted(photos, assignments, from, 1)
   return after >= 0 ? after : findUnsorted(photos, assignments, 0, 1)
 }
