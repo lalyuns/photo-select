@@ -1,11 +1,11 @@
 import { useState, type CSSProperties } from 'react'
 import { Ambient } from '../components/Ambient'
 import { AddCategoryDialog } from '../components/setup/AddCategoryDialog'
-import { KeyField } from '../components/setup/KeyField'
 import styles from '../components/setup/Setup.module.css'
 import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
 import { Icon } from '../components/ui/Icon'
+import { Keycap } from '../components/ui/Keycap'
 import { glowOf, nextColor, pickColor } from '../config/categoryColors'
 import { findConflict, isAssignable, keyLabel, reservedReason, suggestKey } from '../config/keys'
 import { useKeyCapture } from '../hooks/useKeyCapture'
@@ -47,7 +47,7 @@ export function SetupScreen() {
 
   const [rows, setRows] = useState<Row[]>(() => toRows(saved))
   const [capturingId, setCapturingId] = useState<string | null>(null)
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null)
@@ -55,24 +55,14 @@ export function SetupScreen() {
   const update = (id: string, patch: Partial<Row>) =>
     setRows((list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
-  function rename(row: Row, name: string) {
-    update(row.id, row.folderTouched ? { name } : { name, folderName: name })
-  }
-
   function applyKey(row: Row, code: string) {
     setCapturingId(null)
-    setMessage(null)
+    setError(null)
     if (code === row.key) return
-    if (!isAssignable(code)) {
-      setMessage({ text: reservedReason(code), error: true })
-      return
-    }
+    if (!isAssignable(code)) return setError(reservedReason(code))
     const other = findConflict(rows, code, row.id)
-    if (other) {
-      setConflict({ rowId: row.id, code, other, suggestion: suggestKey(rows, row.id) })
-      return
-    }
-    update(row.id, { key: code })
+    if (other) setConflict({ rowId: row.id, code, other, suggestion: suggestKey(rows, row.id) })
+    else update(row.id, { key: code })
   }
 
   function addCategory(name: string, key: string) {
@@ -80,10 +70,6 @@ export function SetupScreen() {
     const color = pickColor(rows.map((r) => r.color))
     setRows((list) => [...list, { id, name, key, color, folderName: name, folderTouched: false }])
     setAdding(false)
-  }
-
-  function remove(row: Row) {
-    setRows((list) => list.filter((r) => r.id !== row.id))
   }
 
   const problems: string[] = []
@@ -116,7 +102,8 @@ export function SetupScreen() {
   }
 
   const skipped = formatUnsupported(unsupported)
-  const subtitle = message?.error ? message.text : null
+  const capturing = rows.find((r) => r.id === capturingId)
+  useKeyCapture(capturing !== undefined, (code) => capturing && applyKey(capturing, code), () => setCapturingId(null))
 
   return (
     <Ambient photo={backdrop.url}>
@@ -129,7 +116,7 @@ export function SetupScreen() {
                 {sourceLabel} · {photos.length} 張{skipped && `（略過 ${skipped}）`}
               </p>
             )}
-            <p className={styles.error} aria-live="polite">{subtitle}</p>
+            <p className={styles.error} aria-live="polite">{error}</p>
           </header>
 
           <div className={styles.table} role="table" aria-label="分類設定">
@@ -155,15 +142,19 @@ export function SetupScreen() {
                   className={styles.field}
                   value={row.name}
                   maxLength={20}
-                  onChange={(e) => rename(row, e.target.value)}
+                  onChange={(e) => update(row.id, row.folderTouched ? { name: e.target.value } : { name: e.target.value, folderName: e.target.value })}
                   aria-label="分類名稱"
                 />
-                <KeyField
-                  code={row.key}
-                  capturing={capturingId === row.id}
-                  onStart={() => setCapturingId(row.id)}
-                  onStop={() => setCapturingId(null)}
-                />
+                <button
+                  type="button"
+                  className={`${styles.field} ${styles.keyField} ${capturingId === row.id ? styles.capturing : ''}`}
+                  onClick={() => setCapturingId(capturingId === row.id ? null : row.id)}
+                  onBlur={() => capturingId === row.id && setCapturingId(null)}
+                  aria-label={capturingId === row.id ? '請按下新的快捷鍵，Esc 取消' : '更改快捷鍵'}
+                >
+                  <span className={styles.keyHint}>{capturingId === row.id ? '按下新按鍵…' : '更改'}</span>
+                  <Keycap code={row.key} />
+                </button>
                 <label className={`${styles.field} ${styles.folder}`}>
                   <Icon name="folder" size={16} />
                   <input
@@ -176,7 +167,7 @@ export function SetupScreen() {
                 <button
                   type="button"
                   className={styles.remove}
-                  onClick={() => remove(row)}
+                  onClick={() => setRows((list) => list.filter((r) => r.id !== row.id))}
                   disabled={rows.length <= 1}
                   aria-label={`移除「${row.name}」`}
                   title={rows.length <= 1 ? '至少要留一個分類' : '移除'}
@@ -231,22 +222,14 @@ export function SetupScreen() {
             </label>
             <label>
               <input type="checkbox" checked={settings.soundOn} onChange={(e) => updateSettings({ soundOn: e.target.checked })} />
-              <span>
-                播放提示音
-              </span>
+              <span>播放提示音</span>
             </label>
           </fieldset>
 
-          <div className={styles.rules}>
-            <p>← → 切換 · Z 撤回 · 空白鍵放大</p>
-          </div>
+          <p className={styles.rules}>← → 切換 · Z 撤回 · 空白鍵放大</p>
 
           <footer className={styles.footer}>
-            <span>
-              <button type="button" className={styles.reset} onClick={() => setRows(toRows(DEFAULT_CATEGORIES))}>
-                恢復預設
-              </button>
-            </span>
+            <button type="button" className={styles.reset} onClick={() => setRows(toRows(DEFAULT_CATEGORIES))}>恢復預設</button>
             <span className={styles.actions}>
               <Button size="md" onClick={() => goTo(midSort ? 'sort' : 'start')}>{midSort ? '取消' : '返回'}</Button>
               <Button variant="primary" onClick={() => save()} disabled={problems.length > 0}>
@@ -257,13 +240,7 @@ export function SetupScreen() {
         </section>
       </main>
 
-      <CaptureListener
-        row={rows.find((r) => r.id === capturingId)}
-        onKey={applyKey}
-        onCancel={() => setCapturingId(null)}
-      />
-
-      <AddCategoryDialog open={adding} categories={rows} onAdd={addCategory} onClose={() => setAdding(false)} />
+      {adding && <AddCategoryDialog categories={rows} onAdd={addCategory} onClose={() => setAdding(false)} />}
 
       <Dialog
         open={conflict !== null}
@@ -304,9 +281,4 @@ export function SetupScreen() {
       </Dialog>
     </Ambient>
   )
-}
-
-function CaptureListener({ row, onKey, onCancel }: { row?: Row; onKey(row: Row, code: string): void; onCancel(): void }) {
-  useKeyCapture(row !== undefined, (code) => row && onKey(row, code), onCancel)
-  return null
 }

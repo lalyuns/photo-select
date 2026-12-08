@@ -7,17 +7,12 @@ import { Dialog } from '../ui/Dialog'
 import styles from './Setup.module.css'
 
 interface Props {
-  open: boolean
   categories: Category[]
   onAdd(name: string, key: string): void
   onClose(): void
 }
 
-export function AddCategoryDialog({ open, categories, onAdd, onClose }: Props) {
-  return open ? <AddCategoryForm categories={categories} onAdd={onAdd} onClose={onClose} /> : null
-}
-
-function AddCategoryForm({ categories, onAdd, onClose }: Omit<Props, 'open'>) {
+export function AddCategoryDialog({ categories, onAdd, onClose }: Props) {
   const [name, setName] = useState('')
   const [key, setKey] = useState(() => suggestKey(categories) ?? '')
   const [capturing, setCapturing] = useState(false)
@@ -27,17 +22,13 @@ function AddCategoryForm({ categories, onAdd, onClose }: Omit<Props, 'open'>) {
     capturing,
     (code) => {
       setCapturing(false)
-      if (!isAssignable(code)) {
-        setNote(reservedReason(code))
-        return
-      }
       const other = findConflict(categories, code)
-      if (other) {
-        setNote(`${keyLabel(code)} 已分給「${other.name}」，先用未使用的 ${keyLabel(key)}。`)
-        return
+      if (!isAssignable(code)) setNote(reservedReason(code))
+      else if (other) setNote(`${keyLabel(code)} 已分給「${other.name}」，先用未使用的 ${keyLabel(key)}。`)
+      else {
+        setKey(code)
+        setNote('')
       }
-      setKey(code)
-      setNote('')
     },
     () => setCapturing(false),
   )

@@ -178,8 +178,6 @@
   font-size: var(--text-md);
   color: var(--ink-muted);
 }
-.rules p { margin: 0; }
-.rules p + p { margin-top: 4px; }
 
 .footer {
   display: flex;
