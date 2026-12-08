@@ -7,7 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
 import { Icon } from '../components/ui/Icon'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
-import { DEMO_ALBUMS, demoUrl, type DemoAlbum } from '../sources/demoAlbums'
+import { DEMO_ALBUMS, START_COVER, demoUrl, type DemoAlbum } from '../sources/demoAlbums'
 import { createDirectoryPhotoSource } from '../sources/DirectoryPhotoSource'
 import { formatUnsupported } from '../sources/fileNames'
 import { ensurePermission, pickDirectory, supportsFolderAccess } from '../sources/fsAccess'
@@ -208,9 +208,9 @@ export function StartScreen() {
   const foundUnsorted = found ? found.photos.length - foundSorted : 0
 
   return (
-    <Ambient photo={demoUrl('IMG_2381.jpg')}>
+    <Ambient photo={demoUrl(START_COVER)}>
       <main className={styles.page}>
-        <h1 className={styles.hero}>照片篩選器</h1>
+        <h1 className={styles.hero}>照片篩選小助手</h1>
 
         <div className={styles.cta}>
           <Button variant="primary" className={styles.pick} onClick={openFolder} disabled={scanning}>

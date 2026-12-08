@@ -17,7 +17,7 @@ export const RESERVED_CODES: ReadonlySet<string> = new Set([
 /** 保留鍵的用途（設定畫面提示用） */
 const RESERVED_USE: Record<string, string> = {
   Space: '放大', ArrowLeft: '切換照片', ArrowRight: '切換照片', ArrowUp: '切換照片', ArrowDown: '切換照片',
-  Escape: '關閉', KeyZ: '撤回', Slash: '說明', KeyB: '書籤', KeyF: '全螢幕', Enter: '確認',
+  Escape: '關閉', Tab: '總覽', KeyZ: '撤回', Slash: '說明', KeyB: '書籤', KeyF: '全螢幕', Enter: '確認',
 }
 
 /** 這個鍵為什麼不能用（給使用者看的一句話） */
@@ -70,6 +70,7 @@ export type KeyAction =
   | { type: 'undo' }
   | { type: 'bookmark' }
   | { type: 'fullscreen' }
+  | { type: 'overview' }
   | { type: 'next' }
   | { type: 'prev' }
   | { type: 'zoom' }
@@ -94,6 +95,7 @@ export function resolveKey(e: KeyboardEvent, categories: Category[]): KeyAction 
     case 'ArrowLeft': return { type: 'prev' }
     case 'Space': return { type: 'zoom' }
     case 'Escape': return { type: 'close' }
+    case 'Tab': return e.shiftKey ? null : { type: 'overview' }
   }
 
   const code = normalizeCode(e.code)

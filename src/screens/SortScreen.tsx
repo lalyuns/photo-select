@@ -9,6 +9,7 @@ import { Ambient } from '../components/Ambient'
 import { HelpDialog } from '../components/HelpDialog'
 import { BottomBar } from '../components/sort/BottomBar'
 import { BurstStrip } from '../components/sort/BurstStrip'
+import { Overview } from '../components/sort/Overview'
 import { ProgressLine } from '../components/sort/ProgressLine'
 import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
@@ -23,7 +24,7 @@ import { createThumbnailCache } from '../sources/thumbnails'
 import { batchIndexOf, computeBatches, groupMembers, useAppStore } from '../store/useAppStore'
 import styles from './SortScreen.module.css'
 
-type Overlay = 'zoom' | 'help' | 'batch' | null
+type Overlay = 'zoom' | 'help' | 'batch' | 'overview' | null
 
 /** 分類後的畫面回饋；n 每次都不同，同一類連按也會重新播放動畫 */
 interface Feedback {
@@ -208,6 +209,7 @@ export function SortScreen() {
         case 'prev': step(-1); break
         case 'zoom': setOverlay('zoom'); break
         case 'help': setOverlay('help'); break
+        case 'overview': setOverlay('overview'); break
         case 'close': setBurstGroup(null); break
         case 'bookmark': bookmarkRef.current(); break
         case 'fullscreen': fullscreenRef.current(); break
@@ -295,18 +297,23 @@ export function SortScreen() {
           onJump={(i) => jumpTo(i + (batched ? batchStart : 0))}
         />
 
-        {/* 工具列/左：返回 + 相冊名稱 + 第幾張（分批時：第幾批） */}
-        <button type="button" className={`glass ${styles.back}`} onClick={() => goTo('start')} title="分類紀錄會自動保存">
-          <Icon name="back" />
-          <b>{sourceLabel}</b>
-          {sortMode === 'unsorted' ? (
-            <span>未分類 {unsortedCount}</span>
-          ) : batched ? (
-            <span>{batch + 1}／{starts.length} 批 · {cursor - batchStart + 1} / {batchEnd - batchStart}</span>
-          ) : (
-            <span>{cursor + 1} / {photos.length}</span>
-          )}
-        </button>
+        {/* 工具列/左：‹ 回首頁；點名稱和位置打開總覽（Tab） */}
+        <div className={`glass ${styles.back}`}>
+          <button type="button" className={styles.home} onClick={() => goTo('start')} aria-label="回首頁" title="回首頁（紀錄會自動保存）">
+            <Icon name="back" />
+          </button>
+          <button type="button" className={styles.where} onClick={() => setOverlay('overview')} title="總覽（Tab）">
+            <b>{sourceLabel}</b>
+            {sortMode === 'unsorted' ? (
+              <span>未分類 {unsortedCount}</span>
+            ) : batched ? (
+              <span>{batch + 1}／{starts.length} 批 · {cursor - batchStart + 1} / {batchEnd - batchStart}</span>
+            ) : (
+              <span>{cursor + 1} / {photos.length}</span>
+            )}
+            <Icon name="grid" size={15} />
+          </button>
+        </div>
 
         {/* 連拍提示／分析進度 */}
         {/* 連拍：點一下或單按 Shift 打開整組比較 */}
@@ -470,6 +477,30 @@ export function SortScreen() {
       )}
 
       <HelpDialog open={overlay === 'help'} onClose={() => setOverlay(null)} />
+
+      {/* 總覽：看很多張縮圖，點一下跳過去 */}
+      {overlay === 'overview' && (
+        <Overview
+          source={source}
+          photos={photos}
+          assignments={assignments}
+          categories={categories}
+          cursor={cursor}
+          bookmark={bookmark}
+          groupOf={groupOf}
+          batchStarts={starts}
+          size={settings.overviewSize}
+          onSize={(overviewSize) => updateSettings({ overviewSize })}
+          onJump={(index) => {
+            logEvent('overview_jump', { from: cursor, to: index })
+            if (sortMode === 'unsorted' && assignments[photos[index].id]) setSortMode('all')
+            setBurstGroup(null)
+            jumpTo(index)
+            setOverlay(null)
+          }}
+          onClose={() => setOverlay(null)}
+        />
+      )}
 
       {/* 計畫二：一批完成 */}
       <Dialog

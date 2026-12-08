@@ -57,6 +57,8 @@ export interface Settings {
   batchOn: boolean
   /** 每批幾張 */
   batchSize: number
+  /** 總覽畫面縮圖大小（OVERVIEW_SIZES 的第幾個） */
+  overviewSize: number
 }
 
 /** 上一次歸檔的結果，完成畫面用 */

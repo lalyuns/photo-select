@@ -67,3 +67,13 @@
 
 - `Add category settings screen`
 - `Fix undo after reassign`
+
+## 首頁標題字
+
+標題用霞鶩文楷 TC 粗體，只切出標題那幾個字（`src/styles/fonts/title-wenkai.woff2`）。改標題時要重切，不然新字會變回系統字：
+
+```bash
+pip install fonttools brotli
+# 字型檔：github.com/lxgw/LxgwWenkaiTC 的 LXGWWenKaiTC-Bold.ttf
+pyftsubset LXGWWenKaiTC-Bold.ttf --text=照片篩選小助手 --flavor=woff2 --output-file=src/styles/fonts/title-wenkai.woff2
+```

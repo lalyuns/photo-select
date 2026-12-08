@@ -14,7 +14,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'maybe', name: '待考慮', key: 'Digit3', color: '#FF9500', folderName: '待考慮' },
 ]
 
-export const DEFAULT_SETTINGS: Settings = { soundOn: true, burstGrouping: true, batchOn: true, batchSize: 50 }
+export const DEFAULT_SETTINGS: Settings = { soundOn: true, burstGrouping: true, batchOn: true, batchSize: 50, overviewSize: 1 }
 
 /** 每批張數的選項 */
 export const BATCH_SIZES = [20, 30, 50, 100]

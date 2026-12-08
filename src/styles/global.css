@@ -26,3 +26,14 @@ button { font: inherit; color: inherit; }
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
 }
+
+/*
+ * 首頁標題字：霞鶩文楷 TC 粗體（LXGW WenKai TC，SIL OFL 授權）。
+ * 只切出「照片篩選小助手」七個字，約 3 KB；改標題要重新切字（見 docs/CONVENTIONS.md）。
+ */
+@font-face {
+  font-family: 'Title WenKai';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/title-wenkai.woff2') format('woff2');
+}

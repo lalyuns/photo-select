@@ -12,14 +12,31 @@
   left: 24px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 18px 8px 14px;
+  gap: 2px;
+  padding: 4px;
   border-radius: var(--radius-pill);
   font-size: var(--text-md);
+}
+.home,
+.where {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  font: inherit;
+  color: var(--ink-strong);
   cursor: pointer;
 }
-.back span { color: var(--ink-muted); }
-.back:hover { background: rgba(255, 255, 255, 0.75); }
+.home { justify-content: center; width: 34px; height: 34px; }
+.where { padding: 6px 14px 6px 10px; }
+.where span { color: var(--ink-muted); }
+.where svg { color: var(--ink-subtle); }
+.home:hover,
+.where:hover { background: rgba(255, 255, 255, 0.85); }
+.home:focus-visible,
+.where:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* 工具列/右 */
 .tools {

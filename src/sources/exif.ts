@@ -8,6 +8,8 @@ export interface ExifInfo {
   time?: number
   /** 相機存的小縮圖（通常 160×120） */
   thumbnail?: Blob
+  /** 照片方向（1 正常、3 轉 180°、6 順時針 90°、8 逆時針 90°）；小縮圖要照這個轉 */
+  orientation?: number
 }
 
 const HEAD = 96 * 1024
@@ -79,6 +81,8 @@ function parseTiff(v: DataView, start: number, end: number): ExifInfo {
     info.time = parseTime(exif.get(0x9003), exif.get(0x9291))
   }
   info.time ??= parseTime(ifd0.tags.get(0x0132)) // 沒有拍攝時間就用 DateTime
+  const orientation = ifd0.tags.get(0x0112)
+  if (typeof orientation === 'number') info.orientation = orientation
   if (ifd0.next) {
     const ifd1 = readIfd(ifd0.next).tags
     const at = ifd1.get(0x0201)
