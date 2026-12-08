@@ -88,6 +88,7 @@ export function SortScreen() {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
   const [burstGroup, setBurstGroup] = useState<number | null>(null)
+  const [shiftHeld, setShiftHeld] = useState(false)
   const burstOpen = burstGroup !== null && groupOf?.[cursor] === burstGroup
   const thumbs = useMemo(() => (source ? createThumbnailCache(source, { width: 240, max: 60 }) : null), [source])
   useEffect(() => () => thumbs?.dispose(), [thumbs])
@@ -156,6 +157,7 @@ export function SortScreen() {
     let shiftAlone = false
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Shift') {
+        setShiftHeld(true)
         if (!e.repeat) shiftAlone = true
         return
       }
@@ -185,14 +187,18 @@ export function SortScreen() {
     }
     function onKeyUp(e: KeyboardEvent) {
       if (e.key !== 'Shift') return
+      setShiftHeld(false)
       if (shiftAlone && !latest.current.overlay) latest.current.toggleBurst()
       shiftAlone = false
     }
+    const onBlur = () => setShiftHeld(false)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
     }
   }, [])
 
@@ -378,7 +384,8 @@ export function SortScreen() {
           flashId={feedback?.categoryId ?? null}
           canPrev={cursor > 0}
           canNext={cursor < photos.length - 1}
-          onAssign={(id) => doAssign(id)}
+          groupSize={shiftHeld && inBurst ? members.length : 0}
+          onAssign={(id, group) => doAssign(id, group)}
           onPrev={() => step(-1)}
           onNext={() => step(1)}
           onZoom={() => setOverlay('zoom')}

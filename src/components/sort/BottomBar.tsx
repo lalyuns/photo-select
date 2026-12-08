@@ -10,7 +10,8 @@ interface Props {
   flashId?: string | null
   canPrev: boolean
   canNext: boolean
-  onAssign(categoryId: string): void
+  groupSize: number
+  onAssign(categoryId: string, group: boolean): void
   onPrev(): void
   onNext(): void
   onZoom(): void
@@ -18,7 +19,7 @@ interface Props {
 }
 
 export function BottomBar(props: Props) {
-  const { categories, activeId, flashId, canPrev, canNext } = props
+  const { categories, activeId, flashId, canPrev, canNext, groupSize } = props
   return (
     <div className={styles.bar}>
       <div className={`glass ${styles.tray}`} role="group" aria-label="分類">
@@ -29,13 +30,14 @@ export function BottomBar(props: Props) {
             className={[styles.chip, c.id === activeId && styles.active, c.id === flashId && styles.flash]
               .filter(Boolean)
               .join(' ')}
-            onClick={() => props.onAssign(c.id)}
+            onClick={(e) => props.onAssign(c.id, e.shiftKey)}
             aria-pressed={c.id === activeId}
             style={{ '--chip-color': c.color } as CSSProperties}
           >
             <i className={styles.dot} style={{ background: c.color, boxShadow: `0 0 10px ${glowOf(c.color)}B3` }} />
             <Keycap code={c.key} />
             <span>{c.name}</span>
+            {groupSize > 1 && <span className={styles.times}>×{groupSize}</span>}
           </button>
         ))}
       </div>

@@ -48,6 +48,8 @@
   from { background: rgba(28, 28, 32, 0.18); transform: scale(0.96); }
 }
 
+.times { color: var(--ink-muted); }
+
 .dot {
   width: 9px;
   height: 9px;
