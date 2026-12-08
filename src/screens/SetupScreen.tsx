@@ -9,7 +9,7 @@ import { Button } from '../components/ui/Button'
 import { Dialog } from '../components/ui/Dialog'
 import { Icon } from '../components/ui/Icon'
 import { glowOf, nextColor, pickColor } from '../config/categoryColors'
-import { findConflict, isAssignable, keyLabel, suggestKey } from '../config/keys'
+import { findConflict, isAssignable, keyLabel, reservedReason, suggestKey } from '../config/keys'
 import { useKeyCapture } from '../hooks/useKeyCapture'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
 import { logEvent } from '../research/eventLog'
@@ -70,7 +70,7 @@ export function SetupScreen() {
     setMessage(null)
     if (code === row.key) return
     if (!isAssignable(code)) {
-      setMessage({ text: `${keyLabel(code)} 不能用，請用 A–Z 或 0–9`, error: true })
+      setMessage({ text: reservedReason(code), error: true })
       return
     }
     const other = findConflict(rows, code, row.id)

@@ -28,6 +28,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose(): void }
         <div><dt><Keycap code="KeyZ" /> 或 <Keycap code="KeyZ" label="⌘Z" /></dt><dd>撤回上一筆</dd></div>
         <div><dt><Keycap code="Space" /></dt><dd>放大（黑底；放大時也能分類）</dd></div>
         <div><dt><Keycap code="KeyB" /></dt><dd>書籤：下次從這張開始</dd></div>
+        <div><dt><Keycap code="KeyF" /></dt><dd>全螢幕</dd></div>
         <div><dt><Keycap code="Slash" /></dt><dd>打開這個說明</dd></div>
       </dl>
       <p className={styles.note}>照片留在本機，原檔不動，紀錄自動保存。</p>

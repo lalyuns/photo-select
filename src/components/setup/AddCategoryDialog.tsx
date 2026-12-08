@@ -1,6 +1,6 @@
 // 新增分類（Figma「設定｜新增分類」）：輸入名稱，用推薦的按鍵，或按下自己想用的鍵。
 import { useState } from 'react'
-import { findConflict, isAssignable, keyLabel, suggestKey } from '../../config/keys'
+import { findConflict, isAssignable, keyLabel, reservedReason, suggestKey } from '../../config/keys'
 import { useKeyCapture } from '../../hooks/useKeyCapture'
 import { logEvent } from '../../research/eventLog'
 import type { Category } from '../../types/model'
@@ -31,7 +31,7 @@ function AddCategoryForm({ categories, onAdd, onClose }: Omit<Props, 'open'>) {
     (code) => {
       setCapturing(false)
       if (!isAssignable(code)) {
-        setNote(`「${keyLabel(code)}」是系統功能鍵，請用 A–Z 或 0–9。`)
+        setNote(reservedReason(code))
         return
       }
       const other = findConflict(categories, code)

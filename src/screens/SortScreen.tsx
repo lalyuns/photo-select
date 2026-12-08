@@ -172,8 +172,10 @@ export function SortScreen() {
   const undoRef = useRef(doUndo)
   const toggleBurstRef = useRef(toggleBurst)
   const bookmarkRef = useRef(doBookmark)
+  const fullscreenRef = useRef(fullscreen.toggle)
   useEffect(() => {
     bookmarkRef.current = doBookmark
+    fullscreenRef.current = fullscreen.toggle
     assignRef.current = doAssign
     undoRef.current = doUndo
     toggleBurstRef.current = toggleBurst
@@ -208,6 +210,7 @@ export function SortScreen() {
         case 'help': setOverlay('help'); break
         case 'close': setBurstGroup(null); break
         case 'bookmark': bookmarkRef.current(); break
+        case 'fullscreen': fullscreenRef.current(); break
       }
     }
     function onKeyUp(e: KeyboardEvent) {
@@ -364,7 +367,7 @@ export function SortScreen() {
               onClick={fullscreen.toggle}
               aria-pressed={fullscreen.on}
               aria-label={fullscreen.on ? '離開全螢幕' : '全螢幕'}
-              title={fullscreen.on ? '離開全螢幕（Esc）' : '全螢幕'}
+              title={fullscreen.on ? '離開全螢幕（F）' : '全螢幕（F）'}
             >
               <Icon name={fullscreen.on ? 'shrink' : 'expand'} />
             </button>

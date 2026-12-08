@@ -1,6 +1,7 @@
 // 全 App 共用的狀態倉庫：資料放這裡，改資料的動作也放這裡。
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { isAssignable, suggestKey } from '../config/keys'
 import { logEvent } from '../research/eventLog'
 import { isHeifName } from '../sources/fileNames'
 import type { ArchivedInfo, AppState, ArchiveSummary, Category, PhotoStatus, Screen, Settings } from '../types/model'
@@ -331,10 +332,20 @@ export const useAppStore = create<AppState & AppActions>()(
       version: 1,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ categories: s.categories, settings: s.settings }),
-      // 舊版存的資料沒有 settings，補上預設值
+      // 舊版存的資料沒有 settings，補上預設值；
+      // 以前可以設成分類鍵、現在變成保留鍵的（B 書籤、F 全螢幕），自動換成沒用到的鍵
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>
-        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) } }
+        let categories = p.categories ?? current.categories
+        if (categories.some((c) => !isAssignable(c.key))) {
+          const fixed: Category[] = []
+          for (const c of categories) {
+            if (isAssignable(c.key)) fixed.push(c)
+            else fixed.push({ ...c, key: suggestKey([...fixed, ...categories.filter((x) => x.id !== c.id && isAssignable(x.key))], c.id) ?? c.key })
+          }
+          categories = fixed
+        }
+        return { ...current, ...p, categories, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) } }
       },
     },
   ),

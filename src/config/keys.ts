@@ -9,8 +9,22 @@ export const RESERVED_CODES: ReadonlySet<string> = new Set([
   'Escape',                                          // 關閉放大、關閉視窗
   'KeyZ',                                            // Z／⌘Z 撤回
   'Slash',                                           // ?（Shift + /）開說明
+  'KeyB',                                            // 書籤
+  'KeyF',                                            // 全螢幕
   'Enter', 'Tab', 'Backspace',
 ])
+
+/** 保留鍵的用途（設定畫面提示用） */
+const RESERVED_USE: Record<string, string> = {
+  Space: '放大', ArrowLeft: '切換照片', ArrowRight: '切換照片', ArrowUp: '切換照片', ArrowDown: '切換照片',
+  Escape: '關閉', KeyZ: '撤回', Slash: '說明', KeyB: '書籤', KeyF: '全螢幕', Enter: '確認',
+}
+
+/** 這個鍵為什麼不能用（給使用者看的一句話） */
+export function reservedReason(code: string): string {
+  const use = RESERVED_USE[code]
+  return use ? `${keyLabel(code)} 是「${use}」鍵，請換一個` : `${keyLabel(code)} 不能用，請用 A–Z 或 0–9`
+}
 
 /** 數字鍵盤視同上排數字：Numpad1 → Digit1 */
 export function normalizeCode(code: string): string {
@@ -55,6 +69,7 @@ export type KeyAction =
   | { type: 'assign'; categoryId: string; group: boolean }
   | { type: 'undo' }
   | { type: 'bookmark' }
+  | { type: 'fullscreen' }
   | { type: 'next' }
   | { type: 'prev' }
   | { type: 'zoom' }
@@ -85,8 +100,8 @@ export function resolveKey(e: KeyboardEvent, categories: Category[]): KeyAction 
   const category = categories.find((c) => c.key === code)
   // 按住 Shift = 整組連拍一起分類（計畫五）
   if (category) return { type: 'assign', categoryId: category.id, group: e.shiftKey }
-  // B = 書籤（如果使用者把 B 設成分類鍵，分類優先）
   if (code === 'KeyB' && !e.shiftKey) return { type: 'bookmark' }
+  if (code === 'KeyF' && !e.shiftKey) return { type: 'fullscreen' }
   return null
 }
 
@@ -95,9 +110,9 @@ export function resolveKey(e: KeyboardEvent, categories: Category[]): KeyAction 
  * 例：1、2、3、F、C、T 都用掉了 → 推薦 G（跟 Figma 03 一樣）。
  */
 const SUGGEST_ORDER = [
-  'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyD', 'KeyS', 'KeyA', 'KeyK', 'KeyL',
+  'KeyG', 'KeyH', 'KeyJ', 'KeyD', 'KeyS', 'KeyA', 'KeyK', 'KeyL',
   'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyE', 'KeyW', 'KeyQ', 'KeyI', 'KeyO', 'KeyP',
-  'KeyC', 'KeyV', 'KeyN', 'KeyM', 'KeyX', // 不建議 B：B 是書籤
+  'KeyC', 'KeyV', 'KeyN', 'KeyM', 'KeyX', // B、F 是保留鍵
   'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0',
 ]
 
