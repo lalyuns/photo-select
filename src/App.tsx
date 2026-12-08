@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { useAutoSave } from './hooks/useAutoSave'
+import { useBrowserHistory } from './hooks/useBrowserHistory'
 import { useBurstGroups } from './hooks/useBurstGroups'
 import { useAppStore } from './store/useAppStore'
 import type { Screen } from './types/model'
@@ -21,6 +22,7 @@ export default function App() {
   const screen = useAppStore((s) => s.screen)
   useAutoSave()
   useBurstGroups()
+  useBrowserHistory()
   const Current = SCREENS[screen]
   return <Current />
 }
