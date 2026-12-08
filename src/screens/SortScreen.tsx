@@ -62,6 +62,7 @@ export function SortScreen() {
   const settings = useAppStore((s) => s.settings)
   const groupOf = useAppStore((s) => s.groupOf)
   const burst = useAppStore((s) => s.burst)
+  const bookmark = useAppStore((s) => s.bookmark)
   // 動作函式不會變，直接從 store 拿
   const { jumpTo, goTo, setSortMode, updateSettings } = useAppStore.getState()
 
@@ -77,6 +78,18 @@ export function SortScreen() {
     overlayRef.current = overlay
     if (overlay === 'zoom') logEvent('zoom')
   }, [overlay])
+  // 書籤提示（「已加書籤」），n 讓同一句連按也會重播動畫
+  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 900)
+    return () => clearTimeout(timer)
+  }, [notice])
+  function doBookmark() {
+    const on = useAppStore.getState().toggleBookmark()
+    setNotice({ text: on ? '已加書籤' : '已取消書籤', n: performance.now() })
+  }
+
   // 照片檔案壞掉、瀏覽器解不開時
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
@@ -156,7 +169,9 @@ export function SortScreen() {
   const assignRef = useRef(doAssign)
   const undoRef = useRef(doUndo)
   const toggleBurstRef = useRef(toggleBurst)
+  const bookmarkRef = useRef(doBookmark)
   useEffect(() => {
+    bookmarkRef.current = doBookmark
     assignRef.current = doAssign
     undoRef.current = doUndo
     toggleBurstRef.current = toggleBurst
@@ -184,6 +199,7 @@ export function SortScreen() {
         case 'zoom': setOverlay('zoom'); break
         case 'help': setOverlay('help'); break
         case 'close': setBurstGroup(null); break
+        case 'bookmark': bookmarkRef.current(); break
       }
     }
     function onKeyUp(e: KeyboardEvent) {
@@ -251,6 +267,9 @@ export function SortScreen() {
     .map((c) => ({ c, n: photos.slice(doneStart, doneEnd).filter((p) => assignments[p.id] === c.id).length }))
     .filter((x) => x.n > 0)
 
+  const isBookmarked = !!current && bookmark === current.id
+  const bookmarkIndex = bookmark ? photos.findIndex((p) => p.id === bookmark) : -1
+
   const fbCategory = feedback && categories.find((c) => c.id === feedback.categoryId)
 
   return (
@@ -261,6 +280,7 @@ export function SortScreen() {
           assignments={assignments}
           categories={categories}
           cursor={cursor - (batched ? batchStart : 0)}
+          bookmark={bookmarkIndex >= 0 ? bookmarkIndex - (batched ? batchStart : 0) : -1}
           onJump={(i) => jumpTo(i + (batched ? batchStart : 0))}
         />
 
@@ -319,6 +339,16 @@ export function SortScreen() {
           <button type="button" className={styles.tool} onClick={() => goTo('setup')} aria-label="分類設定" title="分類設定">
             <Icon name="sliders" />
           </button>
+          <button
+            type="button"
+            className={`${styles.tool} ${isBookmarked ? styles.toolOn : ''}`}
+            onClick={doBookmark}
+            aria-pressed={isBookmarked}
+            aria-label="書籤"
+            title="書籤：下次從這張開始（B）"
+          >
+            <Icon name={isBookmarked ? 'bookmarkOn' : 'bookmark'} />
+          </button>
           <button type="button" className={styles.tool} onClick={() => setOverlay('help')} aria-label="說明" title="說明">?</button>
           <Button variant="primary" size="sm" onClick={() => goTo('review')}>檢查結果</Button>
         </div>
@@ -344,6 +374,9 @@ export function SortScreen() {
             <span key={feedback.n} className={styles.toast} style={{ '--fb': fbCategory.color } as CSSProperties} aria-hidden="true">
               → {fbCategory.name}{feedback.count > 1 ? ` ×${feedback.count}` : ''}
             </span>
+          )}
+          {notice && (
+            <span key={notice.n} className={`${styles.toast} ${styles.notice}`} aria-hidden="true">{notice.text}</span>
           )}
         </figure>
 

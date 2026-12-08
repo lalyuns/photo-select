@@ -210,3 +210,7 @@ button.burst:hover { background: rgba(255, 255, 255, 0.75); }
 .batchCounts i { width: 10px; height: 10px; border-radius: 50%; }
 .batchCounts b { color: var(--ink-strong); }
 .batchMore { margin: 12px 0 0; font-size: var(--text-sm); color: var(--ink-muted); }
+
+/* 書籤 */
+.toolOn { color: #007AFF; }
+.notice { --fb: rgba(28, 28, 32, 0.78); font-size: 17px; animation-duration: 0.9s; }

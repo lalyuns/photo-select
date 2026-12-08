@@ -54,6 +54,7 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 export type KeyAction =
   | { type: 'assign'; categoryId: string; group: boolean }
   | { type: 'undo' }
+  | { type: 'bookmark' }
   | { type: 'next' }
   | { type: 'prev' }
   | { type: 'zoom' }
@@ -83,7 +84,10 @@ export function resolveKey(e: KeyboardEvent, categories: Category[]): KeyAction 
   const code = normalizeCode(e.code)
   const category = categories.find((c) => c.key === code)
   // 按住 Shift = 整組連拍一起分類（計畫五）
-  return category ? { type: 'assign', categoryId: category.id, group: e.shiftKey } : null
+  if (category) return { type: 'assign', categoryId: category.id, group: e.shiftKey }
+  // B = 書籤（如果使用者把 B 設成分類鍵，分類優先）
+  if (code === 'KeyB' && !e.shiftKey) return { type: 'bookmark' }
+  return null
 }
 
 /**
@@ -93,7 +97,7 @@ export function resolveKey(e: KeyboardEvent, categories: Category[]): KeyAction 
 const SUGGEST_ORDER = [
   'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyD', 'KeyS', 'KeyA', 'KeyK', 'KeyL',
   'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyE', 'KeyW', 'KeyQ', 'KeyI', 'KeyO', 'KeyP',
-  'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'KeyX',
+  'KeyC', 'KeyV', 'KeyN', 'KeyM', 'KeyX', // 不建議 B：B 是書籤
   'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0',
 ]
 

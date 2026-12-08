@@ -11,14 +11,14 @@ export function useAutoSave() {
     let timer: ReturnType<typeof setTimeout> | undefined
 
     function save() {
-      const { source, photos, assignments, archived, cursor, recordId } = useAppStore.getState()
+      const { source, photos, assignments, archived, cursor, recordId, bookmark } = useAppStore.getState()
       if (!source || !recordId) return
-      if (Object.keys(assignments).length === 0 && Object.keys(archived).length === 0) return
-      void saveRecord(buildRecord({ id: recordId, source, photos, assignments, archived, cursor }))
+      if (Object.keys(assignments).length === 0 && Object.keys(archived).length === 0 && !bookmark) return
+      void saveRecord(buildRecord({ id: recordId, source, photos, assignments, archived, cursor, bookmark }))
     }
 
     const unsubscribe = useAppStore.subscribe((state, prev) => {
-      if (state.assignments === prev.assignments && state.cursor === prev.cursor && state.archived === prev.archived) return
+      if (state.assignments === prev.assignments && state.cursor === prev.cursor && state.archived === prev.archived && state.bookmark === prev.bookmark) return
       if (state.source !== prev.source) return // 剛載入新資料夾，不用存
       clearTimeout(timer)
       timer = setTimeout(save, DELAY)

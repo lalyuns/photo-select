@@ -13,6 +13,7 @@ export type EventType =
   | 'record'       // 開啟或刪除整理紀錄
   | 'burst'        // 連拍分析完成（計畫五）
   | 'burst_open'   // 打開連拍比較（計畫五）
+  | 'bookmark'     // 放／取消書籤
   | 'undo'         // 撤回
   | 'reassign'     // 在檢查畫面改分類
   | 'help'         // 打開快捷鍵說明（H2：查看對照的次數）

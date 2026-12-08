@@ -10,13 +10,17 @@ interface Props {
   assignments: Record<string, string>
   categories: Category[]
   cursor: number
+  /** 書籤在第幾張（-1 表示這段沒有書籤） */
+  bookmark?: number
   onJump(index: number): void
 }
 
 const CURRENT = '#26292B'
 const PENDING = 'rgba(28, 28, 32, 0.22)'
 
-export function ProgressLine({ photos, assignments, categories, cursor, onJump }: Props) {
+const BOOKMARK = '#007AFF'
+
+export function ProgressLine({ photos, assignments, categories, cursor, bookmark = -1, onJump }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -53,13 +57,21 @@ export function ProgressLine({ photos, assignments, categories, cursor, onJump }
         ctx.roundRect(x, (height - h) / 2, w, h, Math.min(2, w / 2))
         ctx.fill()
       })
+      // 書籤：藍色的小直條，比一般段落高
+      if (bookmark >= 0 && bookmark < n) {
+        const w = Math.max(Math.min(slot - gap, 6), 3)
+        ctx.fillStyle = BOOKMARK
+        ctx.beginPath()
+        ctx.roundRect(bookmark * slot + (Math.max(slot - gap, 1) - w) / 2, 0, w, height, 1.5)
+        ctx.fill()
+      }
     }
 
     draw()
     const observer = new ResizeObserver(draw)
     observer.observe(canvas)
     return () => observer.disconnect()
-  }, [photos, assignments, categories, cursor])
+  }, [photos, assignments, categories, cursor, bookmark])
 
   // 線只有 3px 高不好點，外面包一層比較高的透明區域負責接點擊
   return (

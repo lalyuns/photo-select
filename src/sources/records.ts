@@ -18,6 +18,8 @@ export interface RecordSummary {
   /** 上次歸檔到哪裡 */
   targetName?: string
   cursor: number
+  /** 書籤照片的 id（下次可以從這張開始） */
+  bookmark?: string
   updatedAt: number
 }
 
@@ -117,7 +119,9 @@ export function applyRecord(record: FolderRecord, photos: PhotoEntry[]) {
     if (r.category) assignments[p.id] = r.category
     if (r.archived) archived[p.id] = r.archived
   }
-  return { assignments, archived }
+  // 書籤那張還在資料夾裡才算數
+  const bookmark = record.bookmark && photos.some((p) => p.id === record.bookmark) ? record.bookmark : null
+  return { assignments, archived, bookmark }
 }
 
 /** 由目前的整理狀態組出紀錄 */
@@ -128,8 +132,9 @@ export function buildRecord(input: {
   assignments: Record<string, string>
   archived: Record<string, ArchivedInfo>
   cursor: number
+  bookmark?: string | null
 }): FolderRecord {
-  const { id, source, photos, assignments, archived, cursor } = input
+  const { id, source, photos, assignments, archived, cursor, bookmark } = input
   const entries: Record<string, PhotoRecord> = {}
   let sortedCount = 0
   let archivedCount = 0
@@ -149,6 +154,9 @@ export function buildRecord(input: {
       }
     }
   }
+  // 只放了書籤、還沒分類時，也要留一筆，下次才認得出這個資料夾
+  const marked = bookmark ? photos.find((p) => p.id === bookmark) : undefined
+  if (marked && !entries[marked.id]) entries[marked.id] = { fp: fingerprint(marked) }
   const isDemo = 'albumId' in source
   return {
     id,
@@ -160,6 +168,7 @@ export function buildRecord(input: {
     archivedCount,
     targetName,
     cursor,
+    bookmark: bookmark ?? undefined,
     updatedAt: Date.now(),
     photos: entries,
     handle: !isDemo && isStandalone() && 'handle' in source ? (source.handle as FileSystemDirectoryHandle) : undefined,

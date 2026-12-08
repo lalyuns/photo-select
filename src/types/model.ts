@@ -107,6 +107,8 @@ export interface AppState {
   settings: Settings
   /** 連拍分組：每張照片所屬的組號（和 photos 同順序）；還沒分析完是 null */
   groupOf: number[] | null
+  /** 書籤：使用者標記「下次從這張開始」的照片 id */
+  bookmark: string | null
   /** 連拍分析進度 */
   burst: { done: number; total: number } | null
 }

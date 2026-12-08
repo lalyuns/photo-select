@@ -94,6 +94,8 @@ export interface Restore {
   assignments: Record<string, string>
   archived: Record<string, ArchivedInfo>
   cursor: number
+  /** 書籤照片的 id */
+  bookmark?: string | null
 }
 
 interface AppActions {
@@ -119,6 +121,8 @@ interface AppActions {
   /** 歸檔完成後，記下每張照片的複本放在哪裡 */
   markArchived(entries: Record<string, ArchivedInfo>, removed?: string[]): void
   setSortMode(mode: 'all' | 'unsorted'): void
+  /** 在目前這張放書籤；已經是書籤就取消。回傳放了還是取消 */
+  toggleBookmark(): boolean
   updateSettings(patch: Partial<Settings>): void
   setGroups(groupOf: number[] | null): void
   setBurstProgress(progress: { done: number; total: number } | null): void
@@ -148,6 +152,7 @@ export const useAppStore = create<AppState & AppActions>()(
       settings: DEFAULT_SETTINGS,
       groupOf: null,
       burst: null,
+      bookmark: null,
 
       // ---- 動作 ----
       goTo: (screen) => {
@@ -172,6 +177,7 @@ export const useAppStore = create<AppState & AppActions>()(
           cursor: clamp(restore?.cursor ?? 0, photos.length - 1),
           lastArchive: null,
           recordId: restore?.recordId ?? null,
+          bookmark: restore?.bookmark ?? null,
           sortMode: 'all',
           groupOf: null,
           burst: null,
@@ -285,6 +291,16 @@ export const useAppStore = create<AppState & AppActions>()(
           const first = nextUnsorted(photos, assignments, cursor)
           set({ sortMode: mode, cursor: first >= 0 ? first : cursor })
         } else set({ sortMode: mode })
+      },
+
+      toggleBookmark: () => {
+        const { photos, cursor, bookmark } = get()
+        const id = photos[cursor]?.id
+        if (!id) return false
+        const on = bookmark !== id
+        set({ bookmark: on ? id : null })
+        logEvent('bookmark', { on, index: cursor })
+        return on
       },
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),

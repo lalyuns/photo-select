@@ -37,6 +37,8 @@ interface Found {
   record: FolderRecord
   assignments: Record<string, string>
   archived: Record<string, import('../types/model').ArchivedInfo>
+  /** 書籤照片的 id */
+  bookmark: string | null
 }
 
 /** 紀錄清單最多顯示幾筆 */
@@ -83,9 +85,9 @@ export function StartScreen() {
       }
       const match = await findRecord(source, photos)
       if (match) {
-        const { assignments, archived } = applyRecord(match.record, photos)
-        if (Object.keys(assignments).length + Object.keys(archived).length > 0) {
-          setFound({ source, photos, unsupported, record: match.record, assignments, archived })
+        const { assignments, archived, bookmark } = applyRecord(match.record, photos)
+        if (Object.keys(assignments).length + Object.keys(archived).length > 0 || bookmark) {
+          setFound({ source, photos, unsupported, record: match.record, assignments, archived, bookmark })
           setDialog('record')
           return
         }
@@ -111,14 +113,20 @@ export function StartScreen() {
     goTo('setup')
   }
 
-  /** 照紀錄開啟：sort = 接著整理還沒分類的；review = 檢查、修改分類 */
-  function openWithRecord(mode: 'sort' | 'review') {
+  /**
+   * 照紀錄開啟：sort = 接著整理還沒分類的；review = 檢查、修改分類；
+   * bookmark = 從書籤那張開始，照順序往下看（不跳過已分類的）
+   */
+  function openWithRecord(mode: 'sort' | 'review' | 'bookmark') {
     if (!found) return
-    const { source, photos, unsupported, record, assignments, archived } = found
+    const { source, photos, unsupported, record, assignments, archived, bookmark } = found
     const { loadPhotos, setSortMode, goTo } = useAppStore.getState()
-    loadPhotos(source, photos, unsupported, { recordId: record.id, assignments, archived, cursor: record.cursor })
+    const at = bookmark ? photos.findIndex((p) => p.id === bookmark) : -1
+    const cursor = mode === 'bookmark' && at >= 0 ? at : record.cursor
+    loadPhotos(source, photos, unsupported, { recordId: record.id, assignments, archived, cursor, bookmark })
     logEvent('record', { action: 'open', mode, sorted: Object.keys(assignments).length, archived: Object.keys(archived).length })
     setDialog(null)
+    if (mode === 'bookmark') return goTo('sort')
     const unsorted = photos.length - Object.keys(assignments).length
     if (mode === 'sort' && unsorted > 0) {
       setSortMode('unsorted')
@@ -196,6 +204,7 @@ export function StartScreen() {
   // 紀錄對話框要顯示的數字
   const foundSorted = found ? Object.keys(found.assignments).length : 0
   const foundArchived = found ? Object.keys(found.archived).length : 0
+  const foundBookmark = found?.bookmark ? found.photos.findIndex((p) => p.id === found.bookmark) : -1
   const foundUnsorted = found ? found.photos.length - foundSorted : 0
 
   return (
@@ -306,10 +315,15 @@ export function StartScreen() {
         onClose={() => setDialog(null)}
         actions={
           <>
-            {foundUnsorted > 0 && (
-              <Button variant="primary" onClick={() => openWithRecord('sort')}>繼續（{foundUnsorted}）</Button>
+            {foundBookmark >= 0 && (
+              <Button variant="primary" onClick={() => openWithRecord('bookmark')}>
+                <Icon name="bookmarkOn" size={15} />從書籤開始
+              </Button>
             )}
-            <Button variant={foundUnsorted > 0 ? 'secondary' : 'primary'} onClick={() => openWithRecord('review')}>修改分類</Button>
+            {foundUnsorted > 0 && (
+              <Button variant={foundBookmark >= 0 ? 'secondary' : 'primary'} onClick={() => openWithRecord('sort')}>繼續（{foundUnsorted}）</Button>
+            )}
+            <Button variant={foundUnsorted > 0 || foundBookmark >= 0 ? 'secondary' : 'primary'} onClick={() => openWithRecord('review')}>修改分類</Button>
             <Button variant="ghost" onClick={restart}>重新開始</Button>
           </>
         }
@@ -317,6 +331,7 @@ export function StartScreen() {
         <p>
           已分類 {foundSorted} / {found?.photos.length}
           {foundArchived > 0 && `・已歸檔 ${foundArchived}`}
+          {foundBookmark >= 0 && `・書籤 第 ${foundBookmark + 1} 張`}
         </p>
       </Dialog>
 
