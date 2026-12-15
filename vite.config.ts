@@ -17,7 +17,7 @@ function serviceWorker(): Plugin {
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const files = ['./', ...Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/heic/i.test(f)), ...publicFiles()]
+      const files = ['./', ...Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/heic/i.test(f)), ...publicFiles().filter((f) => !f.startsWith('demo/bulk/'))]
       const source = readFileSync('pwa/sw.js', 'utf8')
         .replace('__VERSION__', Date.now().toString(36))
         .replace('__PRECACHE__', JSON.stringify(files))

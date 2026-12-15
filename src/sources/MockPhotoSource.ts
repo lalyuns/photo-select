@@ -15,7 +15,7 @@ export function createMockPhotoSource(album: DemoAlbum): MockPhotoSource {
       const { supported, unsupported } = summarizeNames(album.files)
       const photos: PhotoEntry[] = supported.map((name) => ({
         id: name,
-        name,
+        name: name.split('/').pop() ?? name,
         size: 0,
         lastModified: 0,
       }))
